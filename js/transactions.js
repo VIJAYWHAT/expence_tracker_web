@@ -36,6 +36,7 @@ import {
   setButtonLoading,
   roundMoney
 } from '../js/utils.js';
+import { exportTransactionsExcel, exportTransactionsPDF } from '../js/export.js';
 
 let currentUser = null;
 let allTransactions = [];
@@ -136,6 +137,32 @@ function setupFilters() {
     ]);
     downloadCSV(`finflow-transactions-${todayISO()}.csv`, headers, rows);
     showToast('Transactions exported as CSV.', 'success');
+  });
+
+  document.getElementById('export-excel-btn').addEventListener('click', () => {
+    if (!filteredTransactions.length) {
+      showToast('No transactions to export.', 'warning');
+      return;
+    }
+    try {
+      exportTransactionsExcel(filteredTransactions, 'finflow-transactions');
+      showToast('Transactions exported as Excel.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Export failed.', 'error');
+    }
+  });
+
+  document.getElementById('export-pdf-btn').addEventListener('click', () => {
+    if (!filteredTransactions.length) {
+      showToast('No transactions to export.', 'warning');
+      return;
+    }
+    try {
+      exportTransactionsPDF(filteredTransactions, 'FinFlow — Transactions History', 'finflow-transactions');
+      showToast('Transactions exported as PDF.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Export failed.', 'error');
+    }
   });
 }
 

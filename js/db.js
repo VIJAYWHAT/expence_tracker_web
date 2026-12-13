@@ -758,3 +758,16 @@ export async function fetchPersonFullTimeline(uid, personLoans) {
   events.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   return events;
 }
+
+/**
+ * Fetches repayments for a list of loans in parallel and returns a Map(loanId -> repayments[]).
+ */
+export async function fetchAllLoanRepaymentsMap(uid, loans) {
+  const entries = await Promise.all(
+    loans.map(async (loan) => {
+      const list = await fetchRepayments(uid, loan.id);
+      return [loan.id, list];
+    })
+  );
+  return new Map(entries);
+}

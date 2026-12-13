@@ -13,10 +13,17 @@ import {
   recordPersonSmartPayment,
   offsetPersonMutualBalance,
   fetchPersonFullTimeline,
+  fetchRepayments,
   deleteLoanWithRepayments,
   groupLoansByPerson,
   PAYMENT_METHODS
 } from './db.js';
+import {
+  exportPersonLedgerExcel,
+  exportPersonLedgerPDF,
+  exportSingleLoanExcel,
+  exportSingleLoanPDF
+} from './export.js';
 import { validateAmount, validateDate } from './validation.js';
 import {
   formatCurrency,
@@ -66,6 +73,35 @@ export function initRepaymentModal(uid, callbacks = {}) {
   modal.addEventListener('click', (e) => {
     if (e.target === modal) close();
   });
+
+  const handleModalExport = async (format) => {
+    try {
+      if (mode === 'person' && activePerson) {
+        const timeline = await fetchPersonFullTimeline(activeUid, activePerson.allEntries);
+        if (format === 'excel') {
+          exportPersonLedgerExcel(activePerson, timeline);
+          showToast(`${activePerson.personName}'s Excel ledger downloaded!`, 'success');
+        } else {
+          exportPersonLedgerPDF(activePerson, timeline);
+          showToast(`${activePerson.personName}'s PDF ledger downloaded!`, 'success');
+        }
+      } else if (activeLoan) {
+        const repayments = await fetchRepayments(activeUid, activeLoan.id);
+        if (format === 'excel') {
+          exportSingleLoanExcel(activeLoan, repayments);
+          showToast('Entry Excel downloaded!', 'success');
+        } else {
+          exportSingleLoanPDF(activeLoan, repayments);
+          showToast('Entry PDF downloaded!', 'success');
+        }
+      }
+    } catch (err) {
+      showToast(err.message || 'Export failed.', 'error');
+    }
+  };
+
+  document.getElementById('repay-export-excel').addEventListener('click', () => handleModalExport('excel'));
+  document.getElementById('repay-export-pdf').addEventListener('click', () => handleModalExport('pdf'));
 
   sideSelect.addEventListener('change', () => {
     updateFormHeadingAndMax();

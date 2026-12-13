@@ -14,6 +14,9 @@
   <link rel="stylesheet" href="../css/forms.css" />
   <link rel="stylesheet" href="../css/responsive.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
 </head>
 <body>
   <div id="page-loader" class="page-loader">
@@ -49,7 +52,15 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-outline btn-sm" id="export-csv-btn">
               <i data-lucide="download"></i>
-              <span>Export CSV</span>
+              <span>CSV</span>
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="export-excel-btn">
+              <i data-lucide="file-spreadsheet"></i>
+              <span>Excel</span>
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="export-pdf-btn">
+              <i data-lucide="file-text"></i>
+              <span>PDF</span>
             </button>
             <button type="button" class="btn btn-income btn-sm" id="open-add-income">
               <i data-lucide="plus"></i>

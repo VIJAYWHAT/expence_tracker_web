@@ -15,6 +15,9 @@
   <link rel="stylesheet" href="../css/responsive.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
 </head>
 <body>
   <div id="page-loader" class="page-loader">
@@ -40,10 +43,20 @@
             <button type="button" class="period-pill" data-period="custom">Custom Range</button>
           </div>
 
-          <button type="button" id="report-export-csv" class="btn btn-primary btn-sm">
-            <i data-lucide="download"></i>
-            <span>Export Report CSV</span>
-          </button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="report-export-csv" class="btn btn-outline btn-sm">
+              <i data-lucide="download"></i>
+              <span>CSV</span>
+            </button>
+            <button type="button" id="report-export-excel" class="btn btn-outline btn-sm">
+              <i data-lucide="file-spreadsheet"></i>
+              <span>Excel</span>
+            </button>
+            <button type="button" id="report-export-pdf" class="btn btn-primary btn-sm">
+              <i data-lucide="file-text"></i>
+              <span>PDF</span>
+            </button>
+          </div>
         </section>
 
         <!-- Filter Toolbar -->

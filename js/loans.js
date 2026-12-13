@@ -11,8 +11,19 @@ import {
   addLoan,
   updateLoan,
   deleteLoanWithRepayments,
-  groupLoansByPerson
+  groupLoansByPerson,
+  fetchPersonFullTimeline,
+  fetchAllLoanRepaymentsMap,
+  fetchRepayments
 } from '../js/db.js';
+import {
+  exportMoneyTrackerOverallExcel,
+  exportMoneyTrackerOverallPDF,
+  exportPersonLedgerExcel,
+  exportPersonLedgerPDF,
+  exportSingleLoanExcel,
+  exportSingleLoanPDF
+} from '../js/export.js';
 import { attachAutocomplete, buildPersonMemory } from '../js/autocomplete.js';
 import { validateLoanInput } from '../js/validation.js';
 import {
@@ -37,6 +48,7 @@ import {
 } from '../js/utils.js';
 
 let currentUser = null;
+let currentProfile = null;
 let allLoans = [];
 let activeSectionTab = 'all';
 let viewMode = 'grouped'; // 'grouped' | 'individual'
@@ -45,6 +57,7 @@ let modalLoanType = 'borrowed';
 async function init() {
   const { user, profile } = await requireAuth();
   currentUser = user;
+  currentProfile = profile;
 
   initAppLayout({
     activePage: 'money-tracker',
@@ -93,6 +106,37 @@ function setupControls() {
 
   document.getElementById('loan-search').addEventListener('input', renderAll);
   document.getElementById('loan-status-filter').addEventListener('change', renderAll);
+
+  // Overall Excel & PDF exports
+  const runOverallExport = async (format, btn) => {
+    if (!allLoans.length) {
+      showToast('No borrowed or lent records to export yet.', 'warning');
+      return;
+    }
+    setButtonLoading(btn, true, 'Exporting...');
+    try {
+      const repMap = await fetchAllLoanRepaymentsMap(currentUser.uid, allLoans);
+      const userName = currentProfile?.fullName || currentUser.displayName || currentUser.email;
+      if (format === 'excel') {
+        exportMoneyTrackerOverallExcel(allLoans, repMap, userName);
+        showToast('Overall Money Tracker Excel downloaded!', 'success');
+      } else {
+        exportMoneyTrackerOverallPDF(allLoans, repMap, userName);
+        showToast('Overall Money Tracker PDF downloaded!', 'success');
+      }
+    } catch (err) {
+      showToast(err.message || 'Export failed.', 'error');
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  };
+
+  document.getElementById('export-overall-excel').addEventListener('click', (e) => {
+    runOverallExport('excel', e.currentTarget);
+  });
+  document.getElementById('export-overall-pdf').addEventListener('click', (e) => {
+    runOverallExport('pdf', e.currentTarget);
+  });
 }
 
 function applySectionVisibility(settledCount = 0) {
@@ -304,11 +348,17 @@ function renderPersonGrid(container, people, side) {
               <i data-lucide="history"></i>
               <span>${p.netAmount === 0 ? 'Full History' : 'Ledger & Pay'}</span>
             </button>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="btn btn-outline btn-sm" data-person-borrow="${escapeHTML(p.personKey)}" title="Add Borrowed with ${escapeHTML(p.personName)}" style="padding:5px 9px;font-size:0.76rem;color:var(--borrowed-text);">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+              <button type="button" class="icon-btn" data-export-person-excel="${escapeHTML(p.personKey)}" title="Export ${escapeHTML(p.personName)}'s ledger to Excel" style="width:30px;height:30px;">
+                <i data-lucide="file-spreadsheet" style="width:14px;height:14px;"></i>
+              </button>
+              <button type="button" class="icon-btn" data-export-person-pdf="${escapeHTML(p.personKey)}" title="Export ${escapeHTML(p.personName)}'s ledger to PDF" style="width:30px;height:30px;">
+                <i data-lucide="file-text" style="width:14px;height:14px;"></i>
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" data-person-borrow="${escapeHTML(p.personKey)}" title="Add Borrowed with ${escapeHTML(p.personName)}" style="padding:5px 8px;font-size:0.75rem;color:var(--borrowed-text);">
                 + Borrow
               </button>
-              <button type="button" class="btn btn-outline btn-sm" data-person-lend="${escapeHTML(p.personKey)}" title="Add Lent with ${escapeHTML(p.personName)}" style="padding:5px 9px;font-size:0.76rem;color:var(--lent-text);">
+              <button type="button" class="btn btn-outline btn-sm" data-person-lend="${escapeHTML(p.personKey)}" title="Add Lent with ${escapeHTML(p.personName)}" style="padding:5px 8px;font-size:0.75rem;color:var(--lent-text);">
                 + Lend
               </button>
             </div>
@@ -337,6 +387,31 @@ function renderPersonGrid(container, people, side) {
       const person = groupLoansByPerson(allLoans).find((g) => g.personKey === btn.dataset.personLend);
       if (person) openLoanModal('lent', null, person);
     });
+  });
+
+  const handlePersonExport = async (personKey, format) => {
+    const person = groupLoansByPerson(allLoans).find((g) => g.personKey === personKey);
+    if (!person) return;
+    try {
+      const timeline = await fetchPersonFullTimeline(currentUser.uid, person.allEntries);
+      const userName = currentProfile?.fullName || currentUser.displayName || currentUser.email;
+      if (format === 'excel') {
+        exportPersonLedgerExcel(person, timeline, userName);
+        showToast(`${person.personName}'s Excel ledger downloaded!`, 'success');
+      } else {
+        exportPersonLedgerPDF(person, timeline, userName);
+        showToast(`${person.personName}'s PDF ledger downloaded!`, 'success');
+      }
+    } catch (err) {
+      showToast(err.message || 'Export failed.', 'error');
+    }
+  };
+
+  container.querySelectorAll('[data-export-person-excel]').forEach((btn) => {
+    btn.addEventListener('click', () => handlePersonExport(btn.dataset.exportPersonExcel, 'excel'));
+  });
+  container.querySelectorAll('[data-export-person-pdf]').forEach((btn) => {
+    btn.addEventListener('click', () => handlePersonExport(btn.dataset.exportPersonPdf, 'pdf'));
   });
 }
 
@@ -425,6 +500,12 @@ function renderIndividualLoanGrid(container, list, type) {
               <span>${loan.status === 'Completed' ? 'View History' : 'Record Payment'}</span>
             </button>
             <div style="display:flex;gap:6px;">
+              <button type="button" class="icon-btn" data-export-loan-excel="${escapeHTML(loan.id)}" title="Export entry to Excel" style="width:32px;height:32px;">
+                <i data-lucide="file-spreadsheet" style="width:15px;height:15px;"></i>
+              </button>
+              <button type="button" class="icon-btn" data-export-loan-pdf="${escapeHTML(loan.id)}" title="Export entry to PDF" style="width:32px;height:32px;">
+                <i data-lucide="file-text" style="width:15px;height:15px;"></i>
+              </button>
               <button type="button" class="icon-btn" data-edit-loan="${escapeHTML(loan.id)}" title="Edit record" style="width:32px;height:32px;">
                 <i data-lucide="pencil" style="width:15px;height:15px;"></i>
               </button>
@@ -469,6 +550,30 @@ function renderIndividualLoanGrid(container, list, type) {
         showToast(err.message || 'Failed to delete loan.', 'error');
       }
     });
+  });
+
+  const handleSingleExport = async (loanId, format) => {
+    const loan = allLoans.find((l) => l.id === loanId);
+    if (!loan) return;
+    try {
+      const repayments = await fetchRepayments(currentUser.uid, loan.id);
+      if (format === 'excel') {
+        exportSingleLoanExcel(loan, repayments);
+        showToast('Entry Excel downloaded!', 'success');
+      } else {
+        exportSingleLoanPDF(loan, repayments);
+        showToast('Entry PDF downloaded!', 'success');
+      }
+    } catch (err) {
+      showToast(err.message || 'Export failed.', 'error');
+    }
+  };
+
+  container.querySelectorAll('[data-export-loan-excel]').forEach((btn) => {
+    btn.addEventListener('click', () => handleSingleExport(btn.dataset.exportLoanExcel, 'excel'));
+  });
+  container.querySelectorAll('[data-export-loan-pdf]').forEach((btn) => {
+    btn.addEventListener('click', () => handleSingleExport(btn.dataset.exportLoanPdf, 'pdf'));
   });
 }
 
