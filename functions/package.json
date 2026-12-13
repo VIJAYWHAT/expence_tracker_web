@@ -1,0 +1,17 @@
+{
+  "name": "finflow-functions",
+  "description": "Firebase Cloud Functions for FinFlow Personal Finance Manager",
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "scripts": {
+    "serve": "firebase emulators:start --only functions",
+    "shell": "firebase functions:shell",
+    "logs": "firebase functions:log"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.5.0",
+    "firebase-functions": "^5.1.0"
+  }
+}

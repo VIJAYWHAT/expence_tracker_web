@@ -1,0 +1,18 @@
+{
+  "name": "FinFlow — Personal Finance Manager",
+  "short_name": "FinFlow",
+  "description": "Manage daily income, expenses, borrowed & lent money, and financial reports.",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%234f46e5'/%3E%3Cpath d='M54 128V76c0-8.8 7.2-16 16-16h56c8.8 0 16 7.2 16 16v52c0 8.8-7.2 16-16 16H70c-8.8 0-16-7.2-16-16z' fill='none' stroke='%23ffffff' stroke-width='10'/%3E%3Cpath d='M116 96h26v20h-26a10 10 0 0 1 0-20z' fill='%23ffffff'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

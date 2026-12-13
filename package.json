@@ -1,0 +1,20 @@
+{
+  "name": "personal-finance-manager",
+  "version": "1.0.0",
+  "description": "FinFlow — Complete Personal Finance Manager web application powered by Vanilla JS, Firebase Auth, Cloud Firestore, Chart.js, and Lucide Icons.",
+  "private": true,
+  "scripts": {
+    "dev": "npx --yes serve . -l 5000",
+    "dev:python": "python -m http.server 5000",
+    "firebase:emulators": "firebase emulators:start",
+    "firebase:deploy": "firebase deploy"
+  },
+  "keywords": [
+    "personal-finance",
+    "expense-tracker",
+    "firebase",
+    "firestore",
+    "vanilla-js"
+  ],
+  "license": "MIT"
+}

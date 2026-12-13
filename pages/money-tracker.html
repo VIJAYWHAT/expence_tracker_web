@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Money Tracker — FinFlow</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath d='M18 42V24c0-3 2.4-5.4 5.4-5.4h18.6c3 0 5.4 2.4 5.4 5.4v18c0 3-2.4 5.4-5.4 5.4H23.4c-3 0-5.4-2.4-5.4-5.4z' fill='none' stroke='%23ffffff' stroke-width='3.5'/%3E%3Cpath d='M38 31h9.5v7H38a3.5 3.5 0 0 1 0-7z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+  <link rel="stylesheet" href="../css/forms.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div id="page-loader" class="page-loader">
+    <div class="spinner"></div>
+    <p class="text-muted">Loading Money Tracker...</p>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+    <aside id="app-sidebar" class="sidebar"></aside>
+
+    <div class="main-wrapper">
+      <header id="app-header" class="top-header"></header>
+
+      <main class="page-content">
+        <!-- Top 6 Summary Cards -->
+        <section class="stats-grid stats-grid-6" aria-label="Loans summary">
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Total Borrowed</span>
+              <span class="stat-icon borrowed"><i data-lucide="arrow-down-to-line"></i></span>
+            </div>
+            <div class="stat-value" id="mt-total-borrowed">—</div>
+            <div class="stat-sub">Original principal borrowed</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Total Repaid</span>
+              <span class="stat-icon income"><i data-lucide="check-circle-2"></i></span>
+            </div>
+            <div class="stat-value text-income" id="mt-total-repaid">—</div>
+            <div class="stat-sub">Amount paid back so far</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Outstanding Borrowed</span>
+              <span class="stat-icon borrowed"><i data-lucide="alert-circle"></i></span>
+            </div>
+            <div class="stat-value text-borrowed" id="mt-out-borrowed">—</div>
+            <div class="stat-sub">Remaining to repay</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Total Lent</span>
+              <span class="stat-icon lent"><i data-lucide="arrow-up-from-line"></i></span>
+            </div>
+            <div class="stat-value" id="mt-total-lent">—</div>
+            <div class="stat-sub">Original principal lent</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Total Received Back</span>
+              <span class="stat-icon income"><i data-lucide="coins"></i></span>
+            </div>
+            <div class="stat-value text-income" id="mt-total-received">—</div>
+            <div class="stat-sub">Collected back so far</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Outstanding Lent</span>
+              <span class="stat-icon lent"><i data-lucide="clock"></i></span>
+            </div>
+            <div class="stat-value text-lent" id="mt-out-lent">—</div>
+            <div class="stat-sub">Remaining to receive</div>
+          </div>
+        </section>
+
+        <!-- Action Bar & View Controls -->
+        <section class="quick-actions-bar">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <div class="tabs-bar" role="tablist">
+              <button type="button" class="tab-btn active" data-section-tab="all">Both Sections</button>
+              <button type="button" class="tab-btn" data-section-tab="borrowed">Money Borrowed</button>
+              <button type="button" class="tab-btn" data-section-tab="lent">Money Lent</button>
+            </div>
+
+            <div class="tabs-bar" role="tablist" aria-label="View mode">
+              <button type="button" class="tab-btn active" data-view-mode="grouped">Smart Person View</button>
+              <button type="button" class="tab-btn" data-view-mode="individual">Individual Entries</button>
+            </div>
+
+            <span id="mt-net-pill" class="badge badge-primary font-mono" style="padding:7px 12px;font-size:0.82rem;">Net: —</span>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-borrowed btn-sm" id="add-borrowed-btn">
+              <i data-lucide="plus"></i>
+              <span>Add Borrowed</span>
+            </button>
+            <button type="button" class="btn btn-lent btn-sm" id="add-lent-btn">
+              <i data-lucide="plus"></i>
+              <span>Add Lent</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Search & Status Filter -->
+        <section class="filter-toolbar">
+          <div class="filter-group search-group">
+            <label for="loan-search">Search Person or Description</label>
+            <input type="text" id="loan-search" class="form-control" placeholder="Search by person's name, phone, or notes..." />
+          </div>
+          <div class="filter-group">
+            <label for="loan-status-filter">Payment Status</label>
+            <select id="loan-status-filter" class="form-control">
+              <option value="all">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="Partially Paid">Partially Paid</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- Section A: MONEY BORROWED -->
+        <section id="section-borrowed" style="margin-bottom:28px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:12px;">
+            <div>
+              <h2 style="font-size:1.1rem;font-weight:700;display:flex;align-items:center;gap:8px;">
+                <span class="badge badge-borrowed">A</span>
+                <span>Money Borrowed (Need to Repay)</span>
+              </h2>
+              <p class="text-muted" style="font-size:0.82rem;">Money you received from others and owe back</p>
+            </div>
+            <span id="borrowed-count-badge" class="badge badge-neutral">0 records</span>
+          </div>
+          <div id="borrowed-grid" class="loan-cards-grid"></div>
+        </section>
+
+        <!-- Section B: MONEY LENT -->
+        <section id="section-lent" style="margin-bottom:28px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:12px;">
+            <div>
+              <h2 style="font-size:1.1rem;font-weight:700;display:flex;align-items:center;gap:8px;">
+                <span class="badge badge-lent">B</span>
+                <span>Money Lent (Expect to Receive Back)</span>
+              </h2>
+              <p class="text-muted" style="font-size:0.82rem;">Money you gave to others and expect returned</p>
+            </div>
+            <span id="lent-count-badge" class="badge badge-neutral">0 records</span>
+          </div>
+          <div id="lent-grid" class="loan-cards-grid"></div>
+        </section>
+
+        <!-- Section C: SETTLED PEOPLE (Smart Person View only) -->
+        <section id="section-settled" class="hidden">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:12px;">
+            <div>
+              <h2 style="font-size:1.1rem;font-weight:700;display:flex;align-items:center;gap:8px;">
+                <span class="badge badge-income">C</span>
+                <span>Settled Accounts</span>
+              </h2>
+              <p class="text-muted" style="font-size:0.82rem;">People whose borrowed and lent net balance is ₹0.00</p>
+            </div>
+            <span id="settled-count-badge" class="badge badge-neutral">0 records</span>
+          </div>
+          <div id="settled-grid" class="loan-cards-grid"></div>
+        </section>
+      </main>
+    </div>
+
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile navigation"></nav>
+  </div>
+
+  <!-- Add / Edit Loan Modal -->
+  <div class="modal-backdrop" id="loan-modal">
+    <div class="modal-dialog" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="loan-modal-title">Add Loan Record</h3>
+        <button type="button" class="modal-close" id="close-loan-modal"><i data-lucide="x"></i></button>
+      </div>
+      <form id="loan-form">
+        <div class="modal-body">
+          <input type="hidden" id="loan-id" />
+          <div class="segmented-control" style="margin-bottom:14px;">
+            <button type="button" class="segment-btn active borrowed" data-loan-type="borrowed">Money Borrowed</button>
+            <button type="button" class="segment-btn lent" data-loan-type="lent">Money Lent</button>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="loan-person">Person's Name</label>
+              <input type="text" id="loan-person" class="form-control" placeholder="e.g. Udhaya" autocomplete="off" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="loan-phone">Phone <span class="optional-tag">Optional</span></label>
+              <input type="tel" id="loan-phone" class="form-control" placeholder="e.g. 9876543210" />
+            </div>
+          </div>
+          <div id="loan-existing-hint" class="alert alert-info hidden" style="margin-bottom:14px;font-size:0.82rem;"></div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="loan-amount">Original Amount</label>
+              <input type="number" step="0.01" min="0.01" id="loan-amount" class="form-control" placeholder="0.00" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="loan-date">Transaction Date</label>
+              <input type="date" id="loan-date" class="form-control" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="loan-duedate">Due Date <span class="optional-tag">Optional</span></label>
+              <input type="date" id="loan-duedate" class="form-control" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="loan-desc">Description <span class="optional-tag">Optional</span></label>
+              <input type="text" id="loan-desc" class="form-control" placeholder="e.g. Emergency medical help" />
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="loan-notes">Notes <span class="optional-tag">Optional</span></label>
+            <textarea id="loan-notes" class="form-control" rows="2" placeholder="Additional details..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancel-loan-modal">Cancel</button>
+          <button type="submit" id="loan-submit-btn" class="btn btn-primary">Save Record</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Unified Person Ledger & Repayment History Modal -->
+  <div class="modal-backdrop" id="repayment-modal">
+    <div class="modal-dialog modal-lg" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <h3 id="repay-person-title">Person Details</h3>
+          <div id="repay-person-subtitle" class="text-muted" style="font-size:0.8rem;"></div>
+        </div>
+        <button type="button" class="modal-close" id="close-repay-modal"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <!-- Balance Summary Strip -->
+        <div class="loan-amounts-row" id="repay-summary-strip" style="margin-bottom:12px;">
+          <div class="loan-amount-cell">
+            <span id="repay-lbl-1">Original Amount</span>
+            <strong id="repay-orig-amt">—</strong>
+          </div>
+          <div class="loan-amount-cell">
+            <span id="repay-lbl-2">Amount Paid</span>
+            <strong id="repay-paid-amt" class="text-income">—</strong>
+          </div>
+          <div class="loan-amount-cell">
+            <span id="repay-lbl-3">Outstanding</span>
+            <strong id="repay-out-amt" class="text-borrowed">—</strong>
+          </div>
+        </div>
+
+        <div class="progress-track" style="margin-bottom:14px;">
+          <div id="repay-progress-fill" class="progress-fill" style="width:0%;background:var(--income);"></div>
+        </div>
+
+        <!-- Mutual Offset Banner (shown when person has both Borrowed & Lent open balances) -->
+        <div id="mutual-offset-banner" class="alert alert-info hidden" style="margin-bottom:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div id="mutual-offset-text" style="font-size:0.84rem;"></div>
+          <button type="button" id="mutual-offset-btn" class="btn btn-primary btn-sm">
+            <i data-lucide="arrow-left-right"></i>
+            <span>Auto-Offset Balance</span>
+          </button>
+        </div>
+
+        <!-- Record New Repayment Form (hidden if Settled/Completed) -->
+        <form id="repay-form" style="padding:16px;background:var(--bg-surface-subtle);border-radius:var(--radius-sm);margin-bottom:20px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <strong style="font-size:0.9rem;" id="repay-form-heading">Record Repayment</strong>
+            <div class="chip-row" style="margin-top:0;">
+              <button type="button" class="quick-chip" id="repay-half-btn">50%</button>
+              <button type="button" class="quick-chip hidden" id="repay-net-btn">Net Balance</button>
+              <button type="button" class="quick-chip" id="repay-full-btn">Full Balance</button>
+            </div>
+          </div>
+
+          <div id="repay-side-group" class="form-group hidden" style="margin-bottom:12px;">
+            <label class="form-label" for="repay-side-select">Apply Payment To</label>
+            <select id="repay-side-select" class="form-control">
+              <option value="borrowed">Money I Borrowed (You Pay Back)</option>
+              <option value="lent">Money I Lent (You Received Back)</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="repay-amount">Payment Amount</label>
+              <input type="number" step="0.01" min="0.01" id="repay-amount" class="form-control" placeholder="0.00" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="repay-date">Date</label>
+              <input type="date" id="repay-date" class="form-control" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="repay-method">Payment Method</label>
+              <select id="repay-method" class="form-control"></select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="repay-notes">Notes <span class="optional-tag">Optional</span></label>
+              <input type="text" id="repay-notes" class="form-control" placeholder="e.g. Paid via UPI" />
+            </div>
+          </div>
+
+          <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+            <button type="submit" id="repay-submit-btn" class="btn btn-income btn-sm">
+              <i data-lucide="check"></i>
+              <span>Record Payment</span>
+            </button>
+          </div>
+        </form>
+
+        <!-- Complete Chronological History Log -->
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <h4 style="font-size:0.92rem;font-weight:700;" id="repay-history-title">Complete Ledger History</h4>
+            <div id="ledger-quick-add-wrap" class="hidden" style="display:flex;gap:6px;">
+              <button type="button" id="ledger-add-borrowed" class="btn btn-outline btn-sm">+ Borrow</button>
+              <button type="button" id="ledger-add-lent" class="btn btn-outline btn-sm">+ Lend</button>
+            </div>
+          </div>
+          <div id="repayment-history-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/loans.js"></script>
+</body>
+</html>

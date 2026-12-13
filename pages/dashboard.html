@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — FinFlow</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath d='M18 42V24c0-3 2.4-5.4 5.4-5.4h18.6c3 0 5.4 2.4 5.4 5.4v18c0 3-2.4 5.4-5.4 5.4H23.4c-3 0-5.4-2.4-5.4-5.4z' fill='none' stroke='%23ffffff' stroke-width='3.5'/%3E%3Cpath d='M38 31h9.5v7H38a3.5 3.5 0 0 1 0-7z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+  <link rel="stylesheet" href="../css/forms.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div id="page-loader" class="page-loader">
+    <div class="spinner"></div>
+    <p class="text-muted">Loading your financial dashboard...</p>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+    <aside id="app-sidebar" class="sidebar"></aside>
+
+    <div class="main-wrapper">
+      <header id="app-header" class="top-header"></header>
+
+      <main class="page-content">
+        <!-- Quick Action Buttons -->
+        <section class="quick-actions-bar">
+          <div>
+            <div style="font-weight:700;font-size:0.96rem;" id="welcome-greeting">Welcome back</div>
+            <div class="text-muted" style="font-size:0.82rem;" id="current-month-summary">Loading monthly summary...</div>
+          </div>
+          <div class="quick-actions-buttons">
+            <button type="button" class="btn btn-income btn-sm" id="qa-add-income">
+              <i data-lucide="arrow-down-left"></i>
+              <span>Add Income</span>
+            </button>
+            <button type="button" class="btn btn-expense btn-sm" id="qa-add-expense">
+              <i data-lucide="arrow-up-right"></i>
+              <span>Add Expense</span>
+            </button>
+            <button type="button" class="btn btn-borrowed btn-sm" id="qa-borrow">
+              <i data-lucide="hand-coins"></i>
+              <span>Borrow Money</span>
+            </button>
+            <button type="button" class="btn btn-lent btn-sm" id="qa-lend">
+              <i data-lucide="send"></i>
+              <span>Lend Money</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Monthly Budget Progress (shown when budget > 0) -->
+        <section id="budget-banner" class="budget-banner hidden">
+          <div class="budget-banner-head">
+            <div style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:0.92rem;">
+              <i data-lucide="gauge" style="width:18px;height:18px;color:var(--primary);"></i>
+              <span>Monthly Expense Budget</span>
+            </div>
+            <div id="budget-numbers" class="font-mono" style="font-size:0.86rem;font-weight:600;"></div>
+          </div>
+          <div class="progress-track">
+            <div id="budget-fill" class="progress-fill" style="width:0%;"></div>
+          </div>
+          <div id="budget-status-text" style="font-size:0.8rem;"></div>
+        </section>
+
+        <!-- 6 Summary Cards -->
+        <section class="stats-grid stats-grid-6" aria-label="Financial summary">
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Total Available Balance</span>
+              <span class="stat-icon primary"><i data-lucide="wallet"></i></span>
+            </div>
+            <div class="stat-value" id="stat-balance">—</div>
+            <div class="stat-sub">Net Savings + Borrowed − Lent</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Total Income</span>
+              <span class="stat-icon income"><i data-lucide="trending-up"></i></span>
+            </div>
+            <div class="stat-value text-income" id="stat-income">—</div>
+            <div class="stat-sub" id="stat-income-sub">This month: —</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Total Expenses</span>
+              <span class="stat-icon expense"><i data-lucide="trending-down"></i></span>
+            </div>
+            <div class="stat-value text-expense" id="stat-expenses">—</div>
+            <div class="stat-sub" id="stat-expenses-sub">This month: —</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Total Money Borrowed</span>
+              <span class="stat-icon borrowed"><i data-lucide="arrow-down-to-line"></i></span>
+            </div>
+            <div class="stat-value text-borrowed" id="stat-borrowed">—</div>
+            <div class="stat-sub" id="stat-borrowed-sub">Outstanding to repay</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Total Money Lent</span>
+              <span class="stat-icon lent"><i data-lucide="arrow-up-from-line"></i></span>
+            </div>
+            <div class="stat-value text-lent" id="stat-lent">—</div>
+            <div class="stat-sub" id="stat-lent-sub">Outstanding to receive</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Net Savings</span>
+              <span class="stat-icon primary"><i data-lucide="piggy-bank"></i></span>
+            </div>
+            <div class="stat-value" id="stat-savings">—</div>
+            <div class="stat-sub" id="stat-savings-sub">Savings rate: —</div>
+          </div>
+        </section>
+
+        <!-- Charts Row 1: Income vs Expense & Category Breakdown -->
+        <section class="dashboard-grid-charts">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="bar-chart-2" style="width:18px;height:18px;"></i> Income vs Expenses (Last 6 Months)</h2>
+            </div>
+            <div class="card-body">
+              <div class="chart-container" id="income-expense-chart-wrap">
+                <canvas id="income-expense-chart"></canvas>
+              </div>
+              <div id="income-expense-empty" class="empty-state hidden">
+                <div class="empty-state-icon"><i data-lucide="bar-chart-2"></i></div>
+                <h3>No chart data yet</h3>
+                <p>Add your first income or expense to visualize monthly cash flow.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="pie-chart" style="width:18px;height:18px;"></i> Category Expense Breakdown</h2>
+            </div>
+            <div class="card-body">
+              <div class="chart-container" id="category-chart-wrap">
+                <canvas id="category-breakdown-chart"></canvas>
+              </div>
+              <div id="category-chart-empty" class="empty-state hidden">
+                <div class="empty-state-icon"><i data-lucide="pie-chart"></i></div>
+                <h3>No expenses recorded</h3>
+                <p>Your spending categories will appear here once you log expenses.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Monthly Spending Trend + Recent Transactions -->
+        <section class="dashboard-grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="activity" style="width:18px;height:18px;"></i> Monthly Spending Trend</h2>
+            </div>
+            <div class="card-body">
+              <div class="chart-container chart-container-sm" id="spending-trend-wrap">
+                <canvas id="spending-trend-chart"></canvas>
+              </div>
+              <div id="spending-trend-empty" class="empty-state hidden">
+                <div class="empty-state-icon"><i data-lucide="activity"></i></div>
+                <h3>No spending trend yet</h3>
+                <p>Track expenses over time to see your spending curve.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="clock" style="width:18px;height:18px;"></i> Recent Transactions</h2>
+              <a href="transactions.html" class="btn btn-outline btn-sm">View All</a>
+            </div>
+            <div class="card-body" id="recent-transactions-body"></div>
+          </div>
+        </section>
+
+        <!-- Outstanding Borrowed & Lent -->
+        <section class="dashboard-grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="arrow-down-left" style="width:18px;height:18px;color:var(--borrowed);"></i> Outstanding Borrowed Money</h2>
+              <a href="money-tracker.html" class="btn btn-outline btn-sm">Manage</a>
+            </div>
+            <div class="card-body" id="outstanding-borrowed-body"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="arrow-up-right" style="width:18px;height:18px;color:var(--lent);"></i> Outstanding Lent Money</h2>
+              <a href="money-tracker.html" class="btn btn-outline btn-sm">Manage</a>
+            </div>
+            <div class="card-body" id="outstanding-lent-body"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile navigation"></nav>
+  </div>
+
+  <!-- Quick Transaction Modal -->
+  <div class="modal-backdrop" id="quick-tx-modal">
+    <div class="modal-dialog" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="quick-tx-title">Add Transaction</h3>
+        <button type="button" class="modal-close" data-close-modal="quick-tx-modal"><i data-lucide="x"></i></button>
+      </div>
+      <form id="quick-tx-form">
+        <div class="modal-body">
+          <input type="hidden" id="qtx-type" value="expense" />
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="qtx-amount">Amount</label>
+              <input type="number" step="0.01" min="0.01" id="qtx-amount" class="form-control" placeholder="0.00" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="qtx-date">Date</label>
+              <input type="date" id="qtx-date" class="form-control" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="qtx-description">Description</label>
+            <input type="text" id="qtx-description" class="form-control" placeholder="What was this for?" autocomplete="off" required />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="qtx-category">Category</label>
+              <select id="qtx-category" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="qtx-payment">Payment Method</label>
+              <select id="qtx-payment" class="form-control"></select>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="qtx-notes">Notes <span class="optional-tag">Optional</span></label>
+            <input type="text" id="qtx-notes" class="form-control" placeholder="Any extra details..." />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="quick-tx-modal">Cancel</button>
+          <button type="submit" id="qtx-submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Quick Loan Modal -->
+  <div class="modal-backdrop" id="quick-loan-modal">
+    <div class="modal-dialog" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="quick-loan-title">Add Loan</h3>
+        <button type="button" class="modal-close" data-close-modal="quick-loan-modal"><i data-lucide="x"></i></button>
+      </div>
+      <form id="quick-loan-form">
+        <div class="modal-body">
+          <input type="hidden" id="qloan-type" value="borrowed" />
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="qloan-person">Person's Name</label>
+              <input type="text" id="qloan-person" class="form-control" placeholder="e.g. Rahul" autocomplete="off" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="qloan-phone">Phone <span class="optional-tag">Optional</span></label>
+              <input type="tel" id="qloan-phone" class="form-control" placeholder="Phone number" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="qloan-amount">Amount</label>
+              <input type="number" step="0.01" min="0.01" id="qloan-amount" class="form-control" placeholder="0.00" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="qloan-date">Date</label>
+              <input type="date" id="qloan-date" class="form-control" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="qloan-duedate">Due Date <span class="optional-tag">Optional</span></label>
+              <input type="date" id="qloan-duedate" class="form-control" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="qloan-desc">Description <span class="optional-tag">Optional</span></label>
+              <input type="text" id="qloan-desc" class="form-control" placeholder="Reason or context" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="quick-loan-modal">Cancel</button>
+          <button type="submit" id="qloan-submit" class="btn btn-primary">Save Record</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="../js/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile &amp; Settings — FinFlow</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath d='M18 42V24c0-3 2.4-5.4 5.4-5.4h18.6c3 0 5.4 2.4 5.4 5.4v18c0 3-2.4 5.4-5.4 5.4H23.4c-3 0-5.4-2.4-5.4-5.4z' fill='none' stroke='%23ffffff' stroke-width='3.5'/%3E%3Cpath d='M38 31h9.5v7H38a3.5 3.5 0 0 1 0-7z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+  <link rel="stylesheet" href="../css/forms.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div id="page-loader" class="page-loader">
+    <div class="spinner"></div>
+    <p class="text-muted">Loading settings...</p>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+    <aside id="app-sidebar" class="sidebar"></aside>
+
+    <div class="main-wrapper">
+      <header id="app-header" class="top-header"></header>
+
+      <main class="page-content">
+        <div class="dashboard-grid-2">
+          <!-- Profile Details -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="user" style="width:18px;height:18px;"></i> Profile Information</h2>
+            </div>
+            <form id="profile-form" class="card-body">
+              <div class="form-group">
+                <label class="form-label" for="set-fullname">Full Name</label>
+                <input type="text" id="set-fullname" class="form-control" required />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="set-username">Username</label>
+                  <input type="text" id="set-username" class="form-control" disabled />
+                  <span class="form-hint">Unique login handle</span>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="set-phone">Phone Number</label>
+                  <input type="tel" id="set-phone" class="form-control" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="set-email">Email Address</label>
+                <input type="email" id="set-email" class="form-control" disabled />
+              </div>
+              <button type="submit" id="save-profile-btn" class="btn btn-primary">
+                <i data-lucide="save"></i>
+                <span>Save Profile</span>
+              </button>
+            </form>
+          </section>
+
+          <!-- Preferences & Monthly Budget -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="sliders-horizontal" style="width:18px;height:18px;"></i> Preferences &amp; Budget</h2>
+            </div>
+            <form id="prefs-form" class="card-body">
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="set-currency">Default Currency</label>
+                  <select id="set-currency" class="form-control"></select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="set-theme">Theme</label>
+                  <select id="set-theme" class="form-control">
+                    <option value="light">Light Theme</option>
+                    <option value="dark">Dark Theme</option>
+                    <option value="system">Match System</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="set-budget">Monthly Expense Limit <span class="optional-tag">0 = Off</span></label>
+                  <input type="number" min="0" step="100" id="set-budget" class="form-control" placeholder="e.g. 25000" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="set-warn-pct">Warning Alert At (%)</label>
+                  <input type="number" min="10" max="100" id="set-warn-pct" class="form-control" value="80" />
+                </div>
+              </div>
+              <button type="submit" id="save-prefs-btn" class="btn btn-primary">
+                <i data-lucide="check"></i>
+                <span>Save Preferences</span>
+              </button>
+            </form>
+          </section>
+
+          <!-- Data Backup & Export -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="database" style="width:18px;height:18px;"></i> Data Export &amp; Backup</h2>
+            </div>
+            <div class="card-body">
+              <p class="text-muted" style="font-size:0.88rem;margin-bottom:16px;">
+                Download a complete copy of your personal transactions, custom categories, and loan records anytime.
+              </p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button type="button" id="backup-csv-btn" class="btn btn-outline">
+                  <i data-lucide="file-spreadsheet"></i>
+                  <span>Export Transactions (CSV)</span>
+                </button>
+                <button type="button" id="backup-json-btn" class="btn btn-outline">
+                  <i data-lucide="file-json"></i>
+                  <span>Full Backup (JSON)</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Security & Account -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="shield-check" style="width:18px;height:18px;"></i> Account Security</h2>
+            </div>
+            <div class="card-body">
+              <p class="text-muted" style="font-size:0.88rem;margin-bottom:16px;">
+                Need to update your password? We'll send a secure Firebase password reset email to <strong id="sec-email-display"></strong>.
+              </p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button type="button" id="send-reset-btn" class="btn btn-secondary">
+                  <i data-lucide="key-round"></i>
+                  <span>Send Password Reset Email</span>
+                </button>
+                <button type="button" id="settings-logout-btn" class="btn btn-outline" style="color:var(--expense);">
+                  <i data-lucide="log-out"></i>
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile navigation"></nav>
+  </div>
+
+  <script type="module" src="../js/settings.js"></script>
+</body>
+</html>

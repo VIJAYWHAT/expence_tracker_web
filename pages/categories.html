@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Categories — FinFlow</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath d='M18 42V24c0-3 2.4-5.4 5.4-5.4h18.6c3 0 5.4 2.4 5.4 5.4v18c0 3-2.4 5.4-5.4 5.4H23.4c-3 0-5.4-2.4-5.4-5.4z' fill='none' stroke='%23ffffff' stroke-width='3.5'/%3E%3Cpath d='M38 31h9.5v7H38a3.5 3.5 0 0 1 0-7z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+  <link rel="stylesheet" href="../css/forms.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div id="page-loader" class="page-loader">
+    <div class="spinner"></div>
+    <p class="text-muted">Loading categories...</p>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+    <aside id="app-sidebar" class="sidebar"></aside>
+
+    <div class="main-wrapper">
+      <header id="app-header" class="top-header"></header>
+
+      <main class="page-content">
+        <section class="quick-actions-bar">
+          <div class="tabs-bar">
+            <button type="button" class="tab-btn active" data-cat-filter="all">All</button>
+            <button type="button" class="tab-btn" data-cat-filter="expense">Expense</button>
+            <button type="button" class="tab-btn" data-cat-filter="income">Income</button>
+          </div>
+          <button type="button" id="new-category-btn" class="btn btn-primary btn-sm">
+            <i data-lucide="plus"></i>
+            <span>Create Custom Category</span>
+          </button>
+        </section>
+
+        <!-- Custom Categories Section -->
+        <section style="margin-bottom:28px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div>
+              <h2 style="font-size:1.05rem;font-weight:700;">Your Custom Categories</h2>
+              <p class="text-muted" style="font-size:0.8rem;">Deleting a custom category preserves all your historical transactions.</p>
+            </div>
+            <span id="custom-cat-count" class="badge badge-primary">0</span>
+          </div>
+          <div id="custom-categories-grid" class="categories-grid"></div>
+        </section>
+
+        <!-- Common Default Categories Section -->
+        <section>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div>
+              <h2 style="font-size:1.05rem;font-weight:700;">Default Common Categories</h2>
+              <p class="text-muted" style="font-size:0.8rem;">Built-in standard categories available across your account.</p>
+            </div>
+            <span id="common-cat-count" class="badge badge-neutral">0</span>
+          </div>
+          <div id="common-categories-grid" class="categories-grid"></div>
+        </section>
+      </main>
+    </div>
+
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile navigation"></nav>
+  </div>
+
+  <!-- Create / Edit Category Modal -->
+  <div class="modal-backdrop" id="category-modal">
+    <div class="modal-dialog" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="cat-modal-title">Create Custom Category</h3>
+        <button type="button" class="modal-close" id="close-cat-modal"><i data-lucide="x"></i></button>
+      </div>
+      <form id="category-form">
+        <div class="modal-body">
+          <input type="hidden" id="cat-id" />
+
+          <div class="segmented-control" style="margin-bottom:14px;">
+            <button type="button" class="segment-btn active expense" data-cat-type="expense">Expense</button>
+            <button type="button" class="segment-btn income" data-cat-type="income">Income</button>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cat-name">Category Name</label>
+            <input type="text" id="cat-name" class="form-control" placeholder="e.g. Pet Care, Bonus, Gym..." maxlength="50" required />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Color</label>
+            <div id="color-picker-grid" class="color-picker-grid"></div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Icon</label>
+            <div id="icon-picker-grid" class="icon-picker-grid"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancel-cat-modal">Cancel</button>
+          <button type="submit" id="cat-submit-btn" class="btn btn-primary">Save Category</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="../js/categories.js"></script>
+</body>
+</html>

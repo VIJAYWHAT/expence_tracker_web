@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinFlow — Personal Finance Manager</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath d='M18 42V24c0-3 2.4-5.4 5.4-5.4h18.6c3 0 5.4 2.4 5.4 5.4v18c0 3-2.4 5.4-5.4 5.4H23.4c-3 0-5.4-2.4-5.4-5.4z' fill='none' stroke='%23ffffff' stroke-width='3.5'/%3E%3Cpath d='M38 31h9.5v7H38a3.5 3.5 0 0 1 0-7z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/forms.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div class="auth-page" style="flex-direction:column;gap:28px;text-align:center;">
+    <div style="max-width:620px;width:100%;">
+      <div class="auth-logo" style="width:56px;height:56px;margin:0 auto 18px;">
+        <i data-lucide="wallet" style="width:28px;height:28px;"></i>
+      </div>
+      <h1 style="font-size:2.1rem;font-weight:700;letter-spacing:-0.03em;margin-bottom:12px;">
+        Take Control of Your Everyday Money
+      </h1>
+      <p style="font-size:1.05rem;color:var(--text-secondary);margin-bottom:26px;">
+        Track daily income and expenses, manage money borrowed from or lent to friends, and view crystal-clear reports — fast, private, and simple.
+      </p>
+
+      <div id="config-warning" class="alert alert-warning hidden" style="text-align:left;margin-bottom:22px;">
+        <i data-lucide="alert-triangle" style="width:18px;height:18px;flex-shrink:0;"></i>
+        <div>
+          <strong>Firebase Setup Needed:</strong> Add your Firebase project configuration in
+          <code>js/firebase-config.js</code> to enable authentication and Cloud Firestore storage. See <code>README.md</code> for step-by-step instructions.
+        </div>
+      </div>
+
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:32px;">
+        <a href="login.html" class="btn btn-primary btn-lg">
+          <i data-lucide="log-in"></i>
+          <span>Sign In</span>
+        </a>
+        <a href="register.html" class="btn btn-outline btn-lg">
+          <i data-lucide="user-plus"></i>
+          <span>Create Free Account</span>
+        </a>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px;text-align:left;">
+        <div class="card card-body" style="padding:16px;">
+          <div style="color:var(--income-text);margin-bottom:8px;"><i data-lucide="zap"></i></div>
+          <div style="font-weight:600;font-size:0.92rem;margin-bottom:4px;">Quick Smart Entry</div>
+          <div style="font-size:0.8rem;color:var(--text-muted);">Log daily expenses in seconds with smart autocomplete.</div>
+        </div>
+        <div class="card card-body" style="padding:16px;">
+          <div style="color:var(--borrowed-text);margin-bottom:8px;"><i data-lucide="hand-coins"></i></div>
+          <div style="font-weight:600;font-size:0.92rem;margin-bottom:4px;">Borrowed &amp; Lent</div>
+          <div style="font-size:0.8rem;color:var(--text-muted);">Track partial repayments and due dates effortlessly.</div>
+        </div>
+        <div class="card card-body" style="padding:16px;">
+          <div style="color:var(--primary-text);margin-bottom:8px;"><i data-lucide="bar-chart-3"></i></div>
+          <div style="font-weight:600;font-size:0.92rem;margin-bottom:4px;">Visual Reports</div>
+          <div style="font-size:0.8rem;color:var(--text-muted);">Interactive charts, budget alerts, and CSV exports.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initTheme, refreshIcons } from './js/utils.js';
+    import { isFirebaseConfigured } from './js/firebase-config.js';
+    import { redirectIfAuthenticated } from './js/auth.js';
+
+    initTheme();
+    refreshIcons();
+
+    if (!isFirebaseConfigured()) {
+      document.getElementById('config-warning').classList.remove('hidden');
+    } else {
+      redirectIfAuthenticated('pages/dashboard.html');
+    }
+  </script>
+</body>
+</html>

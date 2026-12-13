@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reports &amp; Analytics — FinFlow</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath d='M18 42V24c0-3 2.4-5.4 5.4-5.4h18.6c3 0 5.4 2.4 5.4 5.4v18c0 3-2.4 5.4-5.4 5.4H23.4c-3 0-5.4-2.4-5.4-5.4z' fill='none' stroke='%23ffffff' stroke-width='3.5'/%3E%3Cpath d='M38 31h9.5v7H38a3.5 3.5 0 0 1 0-7z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+  <link rel="stylesheet" href="../css/forms.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div id="page-loader" class="page-loader">
+    <div class="spinner"></div>
+    <p class="text-muted">Building your reports...</p>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+    <aside id="app-sidebar" class="sidebar"></aside>
+
+    <div class="main-wrapper">
+      <header id="app-header" class="top-header"></header>
+
+      <main class="page-content">
+        <!-- Period & Export Controls -->
+        <section class="quick-actions-bar">
+          <div class="period-pills" role="tablist">
+            <button type="button" class="period-pill" data-period="daily">Daily (Today)</button>
+            <button type="button" class="period-pill" data-period="weekly">Weekly (7d)</button>
+            <button type="button" class="period-pill active" data-period="monthly">Monthly</button>
+            <button type="button" class="period-pill" data-period="yearly">Yearly</button>
+            <button type="button" class="period-pill" data-period="custom">Custom Range</button>
+          </div>
+
+          <button type="button" id="report-export-csv" class="btn btn-primary btn-sm">
+            <i data-lucide="download"></i>
+            <span>Export Report CSV</span>
+          </button>
+        </section>
+
+        <!-- Filter Toolbar -->
+        <section class="filter-toolbar">
+          <div class="filter-group">
+            <label for="rep-from">From Date</label>
+            <input type="date" id="rep-from" class="form-control" />
+          </div>
+          <div class="filter-group">
+            <label for="rep-to">To Date</label>
+            <input type="date" id="rep-to" class="form-control" />
+          </div>
+          <div class="filter-group">
+            <label for="rep-category">Category Filter</label>
+            <select id="rep-category" class="form-control">
+              <option value="all">All Categories</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- Summary Metrics -->
+        <section class="stats-grid" aria-label="Report summary">
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Total Income</span>
+              <span class="stat-icon income"><i data-lucide="trending-up"></i></span>
+            </div>
+            <div class="stat-value text-income" id="rep-income">—</div>
+            <div class="stat-sub" id="rep-income-count">0 income entries</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Total Expenses</span>
+              <span class="stat-icon expense"><i data-lucide="trending-down"></i></span>
+            </div>
+            <div class="stat-value text-expense" id="rep-expenses">—</div>
+            <div class="stat-sub" id="rep-expense-count">0 expense entries</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Net Savings</span>
+              <span class="stat-icon primary"><i data-lucide="piggy-bank"></i></span>
+            </div>
+            <div class="stat-value" id="rep-savings">—</div>
+            <div class="stat-sub" id="rep-savings-rate">Savings rate: —</div>
+          </div>
+        </section>
+
+        <!-- Charts Grid -->
+        <section class="dashboard-grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Income vs Expense Comparison</h2>
+            </div>
+            <div class="card-body">
+              <div class="chart-container" id="rep-ie-wrap"><canvas id="rep-ie-chart"></canvas></div>
+              <div id="rep-ie-empty" class="empty-state hidden"><p>No transactions in the selected range.</p></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Category-Wise Expense Breakdown</h2>
+            </div>
+            <div class="card-body">
+              <div class="chart-container" id="rep-cat-wrap"><canvas id="rep-cat-chart"></canvas></div>
+              <div id="rep-cat-empty" class="empty-state hidden"><p>No expenses in the selected range.</p></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="dashboard-grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Spending Trend</h2>
+            </div>
+            <div class="card-body">
+              <div class="chart-container" id="rep-trend-wrap"><canvas id="rep-trend-chart"></canvas></div>
+              <div id="rep-trend-empty" class="empty-state hidden"><p>No expense trend data for this range.</p></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Top Spending Categories</h2>
+            </div>
+            <div class="card-body" id="top-categories-body"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile navigation"></nav>
+  </div>
+
+  <script type="module" src="../js/reports.js"></script>
+</body>
+</html>

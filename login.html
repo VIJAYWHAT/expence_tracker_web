@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — FinFlow</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath d='M18 42V24c0-3 2.4-5.4 5.4-5.4h18.6c3 0 5.4 2.4 5.4 5.4v18c0 3-2.4 5.4-5.4 5.4H23.4c-3 0-5.4-2.4-5.4-5.4z' fill='none' stroke='%23ffffff' stroke-width='3.5'/%3E%3Cpath d='M38 31h9.5v7H38a3.5 3.5 0 0 1 0-7z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/forms.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <main class="auth-page">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo">
+          <i data-lucide="wallet" style="width:24px;height:24px;"></i>
+        </div>
+        <h1>Welcome back</h1>
+        <p>Sign in with your email, username, or phone number</p>
+      </div>
+
+      <div id="auth-alert" class="alert alert-error hidden" style="margin-bottom:16px;"></div>
+
+      <form id="login-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="login-identifier">
+            <span>Email, Username, or Phone</span>
+            <span id="identifier-type-badge" class="identifier-pill hidden"></span>
+          </label>
+          <div class="input-with-icon">
+            <span class="input-prefix"><i data-lucide="user"></i></span>
+            <input
+              type="text"
+              id="login-identifier"
+              class="form-control"
+              placeholder="e.g. rahul@email.com, rahul_99, or 9876543210"
+              autocomplete="username"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="login-password">
+            <span>Password</span>
+            <a href="forgot-password.html" style="font-size:0.78rem;color:var(--primary-text);font-weight:500;">Forgot password?</a>
+          </label>
+          <div class="input-with-icon">
+            <span class="input-prefix"><i data-lucide="lock"></i></span>
+            <input
+              type="password"
+              id="login-password"
+              class="form-control"
+              placeholder="Enter your password"
+              autocomplete="current-password"
+              style="padding-right:38px;"
+              required
+            />
+            <button type="button" class="input-suffix-btn" id="toggle-password" aria-label="Show password">
+              <i data-lucide="eye" style="width:17px;height:17px;"></i>
+            </button>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;color:var(--text-secondary);cursor:pointer;">
+            <input type="checkbox" id="remember-me" checked style="accent-color:var(--primary);" />
+            <span>Keep me signed in</span>
+          </label>
+        </div>
+
+        <button type="submit" id="login-submit" class="btn btn-primary btn-lg btn-block">
+          <i data-lucide="log-in"></i>
+          <span>Sign In</span>
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        Don't have an account? <a href="register.html">Create one</a>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initTheme, refreshIcons, setButtonLoading } from './js/utils.js';
+    import { detectLoginIdentifierType } from './js/validation.js';
+    import { loginWithIdentifier, redirectIfAuthenticated, getFriendlyAuthError } from './js/auth.js';
+
+    initTheme();
+    refreshIcons();
+    redirectIfAuthenticated('pages/dashboard.html');
+
+    const form = document.getElementById('login-form');
+    const identifierInput = document.getElementById('login-identifier');
+    const passwordInput = document.getElementById('login-password');
+    const rememberInput = document.getElementById('remember-me');
+    const typeBadge = document.getElementById('identifier-type-badge');
+    const alertBox = document.getElementById('auth-alert');
+    const submitBtn = document.getElementById('login-submit');
+    const toggleBtn = document.getElementById('toggle-password');
+
+    identifierInput.addEventListener('input', () => {
+      const detected = detectLoginIdentifierType(identifierInput.value);
+      if (detected === 'unknown') {
+        typeBadge.classList.add('hidden');
+      } else {
+        typeBadge.textContent = detected === 'email' ? 'Email' : detected === 'phone' ? 'Phone' : 'Username';
+        typeBadge.classList.remove('hidden');
+      }
+    });
+
+    toggleBtn.addEventListener('click', () => {
+      const isHidden = passwordInput.type === 'password';
+      passwordInput.type = isHidden ? 'text' : 'password';
+      toggleBtn.innerHTML = `<i data-lucide="${isHidden ? 'eye-off' : 'eye'}" style="width:17px;height:17px;"></i>`;
+      refreshIcons();
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alertBox.classList.add('hidden');
+
+      setButtonLoading(submitBtn, true, 'Signing in...');
+      try {
+        await loginWithIdentifier({
+          identifier: identifierInput.value,
+          password: passwordInput.value,
+          rememberMe: rememberInput.checked
+        });
+        window.location.href = 'pages/dashboard.html';
+      } catch (err) {
+        alertBox.textContent = getFriendlyAuthError(err);
+        alertBox.classList.remove('hidden');
+        setButtonLoading(submitBtn, false);
+      }
+    });
+  </script>
+</body>
+</html>

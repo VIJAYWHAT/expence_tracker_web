@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transactions — FinFlow</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath d='M18 42V24c0-3 2.4-5.4 5.4-5.4h18.6c3 0 5.4 2.4 5.4 5.4v18c0 3-2.4 5.4-5.4 5.4H23.4c-3 0-5.4-2.4-5.4-5.4z' fill='none' stroke='%23ffffff' stroke-width='3.5'/%3E%3Cpath d='M38 31h9.5v7H38a3.5 3.5 0 0 1 0-7z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+  <link rel="stylesheet" href="../css/forms.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div id="page-loader" class="page-loader">
+    <div class="spinner"></div>
+    <p class="text-muted">Loading transactions...</p>
+  </div>
+
+  <div class="app-shell">
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+    <aside id="app-sidebar" class="sidebar"></aside>
+
+    <div class="main-wrapper">
+      <header id="app-header" class="top-header"></header>
+
+      <main class="page-content">
+        <!-- Action Bar & Filtered Summary -->
+        <section class="quick-actions-bar">
+          <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
+            <div>
+              <span class="text-muted" style="font-size:0.76rem;display:block;">Filtered Income</span>
+              <strong class="text-income font-mono" id="summary-income">—</strong>
+            </div>
+            <div>
+              <span class="text-muted" style="font-size:0.76rem;display:block;">Filtered Expenses</span>
+              <strong class="text-expense font-mono" id="summary-expense">—</strong>
+            </div>
+            <div>
+              <span class="text-muted" style="font-size:0.76rem;display:block;">Net</span>
+              <strong class="font-mono" id="summary-net">—</strong>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" id="export-csv-btn">
+              <i data-lucide="download"></i>
+              <span>Export CSV</span>
+            </button>
+            <button type="button" class="btn btn-income btn-sm" id="open-add-income">
+              <i data-lucide="plus"></i>
+              <span>Add Income</span>
+            </button>
+            <button type="button" class="btn btn-expense btn-sm" id="open-add-expense">
+              <i data-lucide="plus"></i>
+              <span>Add Expense</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Search & Filter Toolbar -->
+        <section class="filter-toolbar">
+          <div class="filter-group search-group">
+            <label for="filter-search">Search</label>
+            <input type="text" id="filter-search" class="form-control" placeholder="Description, category, notes..." />
+          </div>
+          <div class="filter-group">
+            <label for="filter-type">Type</label>
+            <select id="filter-type" class="form-control">
+              <option value="all">All Types</option>
+              <option value="income">Income Only</option>
+              <option value="expense">Expenses Only</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-category">Category</label>
+            <select id="filter-category" class="form-control">
+              <option value="all">All Categories</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-payment">Payment Method</label>
+            <select id="filter-payment" class="form-control">
+              <option value="all">All Methods</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-from">From Date</label>
+            <input type="date" id="filter-from" class="form-control" />
+          </div>
+          <div class="filter-group">
+            <label for="filter-to">To Date</label>
+            <input type="date" id="filter-to" class="form-control" />
+          </div>
+          <div class="filter-group">
+            <label for="filter-sort">Sort By</label>
+            <select id="filter-sort" class="form-control">
+              <option value="date-desc">Date (Newest)</option>
+              <option value="date-asc">Date (Oldest)</option>
+              <option value="amount-desc">Amount (High → Low)</option>
+              <option value="amount-asc">Amount (Low → High)</option>
+            </select>
+          </div>
+          <button type="button" id="reset-filters-btn" class="btn btn-outline btn-sm" style="height:40px;">Reset</button>
+        </section>
+
+        <!-- Transactions Table Card -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Transaction History <span id="tx-count-badge" class="badge badge-neutral">0</span></h2>
+          </div>
+          <div id="transactions-table-wrap" class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Category</th>
+                  <th>Payment</th>
+                  <th class="text-right">Amount</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="transactions-tbody"></tbody>
+            </table>
+          </div>
+          <div id="transactions-empty" class="empty-state hidden">
+            <div class="empty-state-icon"><i data-lucide="inbox"></i></div>
+            <h3>No matching transactions</h3>
+            <p>Try clearing filters or add a new income or expense record.</p>
+          </div>
+          <div id="pagination-bar" class="card-header hidden" style="border-top:1px solid var(--border-color);border-bottom:none;justify-content:center;">
+            <button type="button" id="load-more-btn" class="btn btn-outline btn-sm">Load More</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile navigation"></nav>
+  </div>
+
+  <!-- Add / Edit Transaction Modal -->
+  <div class="modal-backdrop" id="tx-modal">
+    <div class="modal-dialog" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="tx-modal-title">Add Transaction</h3>
+        <button type="button" class="modal-close" id="close-tx-modal"><i data-lucide="x"></i></button>
+      </div>
+      <form id="tx-modal-form">
+        <div class="modal-body">
+          <input type="hidden" id="m-tx-id" />
+          <div class="segmented-control" style="margin-bottom:14px;">
+            <button type="button" class="segment-btn active expense" data-modal-type="expense">Expense</button>
+            <button type="button" class="segment-btn income" data-modal-type="income">Income</button>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="m-tx-amount">Amount</label>
+              <input type="number" step="0.01" min="0.01" id="m-tx-amount" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="m-tx-date">Date</label>
+              <input type="date" id="m-tx-date" class="form-control" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="m-tx-description">Description</label>
+            <input type="text" id="m-tx-description" class="form-control" autocomplete="off" required />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="m-tx-category">Category</label>
+              <select id="m-tx-category" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="m-tx-payment">Payment Method</label>
+              <select id="m-tx-payment" class="form-control"></select>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="m-tx-notes">Notes <span class="optional-tag">Optional</span></label>
+            <textarea id="m-tx-notes" class="form-control" rows="2" placeholder="Optional details..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancel-tx-modal">Cancel</button>
+          <button type="submit" id="m-tx-submit" class="btn btn-primary">Save Transaction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="../js/transactions.js"></script>
+</body>
+</html>

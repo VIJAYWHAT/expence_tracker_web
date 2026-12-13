@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Account — FinFlow</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath d='M18 42V24c0-3 2.4-5.4 5.4-5.4h18.6c3 0 5.4 2.4 5.4 5.4v18c0 3-2.4 5.4-5.4 5.4H23.4c-3 0-5.4-2.4-5.4-5.4z' fill='none' stroke='%23ffffff' stroke-width='3.5'/%3E%3Cpath d='M38 31h9.5v7H38a3.5 3.5 0 0 1 0-7z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/forms.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <main class="auth-page">
+    <div class="auth-card" style="max-width:480px;">
+      <div class="auth-header">
+        <div class="auth-logo">
+          <i data-lucide="wallet" style="width:24px;height:24px;"></i>
+        </div>
+        <h1>Create your account</h1>
+        <p>Start managing your income, expenses, and loans in seconds</p>
+      </div>
+
+      <div id="register-alert" class="alert alert-error hidden" style="margin-bottom:16px;"></div>
+
+      <form id="register-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="reg-fullname">Full Name</label>
+          <input type="text" id="reg-fullname" class="form-control" placeholder="e.g. Rahul Sharma" autocomplete="name" required />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="reg-username">Username</label>
+            <input type="text" id="reg-username" class="form-control" placeholder="e.g. rahul_99" autocomplete="username" required />
+            <span class="form-hint">Letters, numbers, underscores</span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="reg-phone">Phone Number</label>
+            <input type="tel" id="reg-phone" class="form-control" placeholder="e.g. +919876543210" autocomplete="tel" required />
+            <span class="form-hint">10–15 digits</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="reg-email">Email Address</label>
+          <input type="email" id="reg-email" class="form-control" placeholder="rahul@example.com" autocomplete="email" required />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="reg-password">Password</label>
+            <input type="password" id="reg-password" class="form-control" placeholder="Min 8 chars" autocomplete="new-password" required />
+            <span class="form-hint">8+ chars, letters &amp; numbers</span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="reg-confirm">Confirm Password</label>
+            <input type="password" id="reg-confirm" class="form-control" placeholder="Re-enter password" autocomplete="new-password" required />
+          </div>
+        </div>
+
+        <button type="submit" id="register-submit" class="btn btn-primary btn-lg btn-block" style="margin-top:6px;">
+          <i data-lucide="user-plus"></i>
+          <span>Create Account</span>
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        Already have an account? <a href="login.html">Sign in</a>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initTheme, refreshIcons, setButtonLoading } from './js/utils.js';
+    import { registerUser, redirectIfAuthenticated, getFriendlyAuthError } from './js/auth.js';
+
+    initTheme();
+    refreshIcons();
+    redirectIfAuthenticated('pages/dashboard.html');
+
+    const form = document.getElementById('register-form');
+    const alertBox = document.getElementById('register-alert');
+    const submitBtn = document.getElementById('register-submit');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alertBox.classList.add('hidden');
+
+      setButtonLoading(submitBtn, true, 'Creating account...');
+      try {
+        await registerUser({
+          fullName: document.getElementById('reg-fullname').value,
+          username: document.getElementById('reg-username').value,
+          phoneNumber: document.getElementById('reg-phone').value,
+          email: document.getElementById('reg-email').value,
+          password: document.getElementById('reg-password').value,
+          confirmPassword: document.getElementById('reg-confirm').value
+        });
+        window.location.href = 'pages/dashboard.html';
+      } catch (err) {
+        alertBox.textContent = getFriendlyAuthError(err);
+        alertBox.classList.remove('hidden');
+        setButtonLoading(submitBtn, false);
+      }
+    });
+  </script>
+</body>
+</html>
