@@ -4,6 +4,7 @@
  * per person with Net Balance + inherited entry history) and Individual Entries View.
  */
 
+import { summarizeBalances, balanceLabel } from './ledger.js';
 import { requireAuth } from '../js/auth.js';
 import { initAppLayout, hidePageLoader } from '../js/layout.js';
 import {
@@ -43,8 +44,7 @@ import {
   openModal,
   closeModal,
   refreshIcons,
-  setButtonLoading,
-  roundMoney
+  setButtonLoading
 } from '../js/utils.js';
 
 let currentUser = null;
@@ -90,7 +90,7 @@ function setupControls() {
       document.querySelectorAll('[data-section-tab]').forEach((b) =>
         b.classList.toggle('active', b.dataset.sectionTab === activeSectionTab)
       );
-      applySectionVisibility();
+      renderAll();
     });
   });
 
@@ -115,13 +115,15 @@ function setupControls() {
     }
     setButtonLoading(btn, true, 'Exporting...');
     try {
-      const repMap = await fetchAllLoanRepaymentsMap(currentUser.uid, allLoans);
+      const loans = allLoans;
+      const repMap = await fetchAllLoanRepaymentsMap(currentUser.uid, loans);
+      if (loans !== allLoans) throw new Error('Balances changed while exporting. Please try again.');
       const userName = currentProfile?.fullName || currentUser.displayName || currentUser.email;
       if (format === 'excel') {
-        exportMoneyTrackerOverallExcel(allLoans, repMap, userName);
+        exportMoneyTrackerOverallExcel(loans, repMap, userName);
         showToast('Overall Money Tracker Excel downloaded!', 'success');
       } else {
-        exportMoneyTrackerOverallPDF(allLoans, repMap, userName);
+        exportMoneyTrackerOverallPDF(loans, repMap, userName);
         showToast('Overall Money Tracker PDF downloaded!', 'success');
       }
     } catch (err) {
@@ -148,55 +150,19 @@ function applySectionVisibility(settledCount = 0) {
 }
 
 function renderAll() {
-  // Compute Top 6 Dashboard Summary Cards across ALL loans
-  let totalBorrowed = 0;
-  let totalRepaid = 0;
-  let outBorrowed = 0;
-  let totalLent = 0;
-  let totalReceived = 0;
-  let outLent = 0;
-
-  for (const l of allLoans) {
-    const orig = Number(l.originalAmount) || 0;
-    const out = Number(l.outstandingAmount) || 0;
-    const paid = Number(l.paidAmount !== undefined ? l.paidAmount : orig - out);
-    if (l.type === 'borrowed') {
-      totalBorrowed += orig;
-      totalRepaid += paid;
-      outBorrowed += out;
-    } else if (l.type === 'lent') {
-      totalLent += orig;
-      totalReceived += paid;
-      outLent += out;
-    }
-  }
-
-  document.getElementById('mt-total-borrowed').textContent = formatCurrency(roundMoney(totalBorrowed));
-  document.getElementById('mt-total-repaid').textContent = formatCurrency(roundMoney(totalRepaid));
-  document.getElementById('mt-out-borrowed').textContent = formatCurrency(roundMoney(outBorrowed));
-  document.getElementById('mt-total-lent').textContent = formatCurrency(roundMoney(totalLent));
-  document.getElementById('mt-total-received').textContent = formatCurrency(roundMoney(totalReceived));
-  document.getElementById('mt-out-lent').textContent = formatCurrency(roundMoney(outLent));
-
-  // Net Position Pill
-  const netDiff = roundMoney(outBorrowed - outLent);
-  const netPill = document.getElementById('mt-net-pill');
-  if (netDiff > 0) {
-    netPill.className = 'badge badge-borrowed font-mono';
-    netPill.textContent = `Net You Owe: ${formatCurrency(netDiff)}`;
-  } else if (netDiff < 0) {
-    netPill.className = 'badge badge-lent font-mono';
-    netPill.textContent = `Net Owes You: ${formatCurrency(Math.abs(netDiff))}`;
-  } else {
-    netPill.className = 'badge badge-income font-mono';
-    netPill.textContent = 'Net Settled: ₹0.00';
-  }
+  const allPersons = groupLoansByPerson(allLoans);
+  const { borrowed, lent, net } = summarizeBalances(allPersons);
+  document.getElementById('mt-out-borrowed').textContent = formatCurrency(borrowed);
+  document.getElementById('mt-out-lent').textContent = formatCurrency(lent);
+  const amount = document.getElementById('mt-net-amount');
+  amount.textContent = formatCurrency(Math.abs(net));
+  amount.className = 'stat-value ' + (net > 0 ? 'text-borrowed' : net < 0 ? 'text-lent' : '');
+  document.getElementById('mt-net-direction').textContent = balanceLabel(net);
 
   const search = document.getElementById('loan-search').value.trim().toLowerCase();
   const statusFilter = document.getElementById('loan-status-filter').value;
 
   if (viewMode === 'grouped') {
-    const allPersons = groupLoansByPerson(allLoans);
     const filteredPersons = allPersons.filter((p) => {
       if (statusFilter !== 'all' && p.status !== statusFilter) return false;
       if (search) {
@@ -597,7 +563,7 @@ function updateExistingPersonHint(nameValue) {
       ? `Net You Owe ${formatCurrency(match.netAmount)}`
       : match.netSide === 'lent'
       ? `Net Owes You ${formatCurrency(match.netAmount)}`
-      : 'Settled (₹0.00)';
+      : `Balanced (${formatCurrency(0)})`;
 
   hint.textContent = `Smart Merge: "${match.personName}" already has Borrowed ${formatCurrency(match.outstandingBorrowed)} & Lent ${formatCurrency(match.outstandingLent)} (${netDesc}). This entry will combine automatically into ${match.personName}'s ledger.`;
   hint.classList.remove('hidden');

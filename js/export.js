@@ -4,7 +4,9 @@
  * jsPDF + jsPDF-AutoTable (window.jspdf) for formatted PDF reports.
  */
 
-import { groupLoansByPerson } from './db.js';
+import {
+  balanceLabel, buildLedgerTimeline, groupLoansByPerson, personLedgerSummaries, summarizeBalances
+} from './ledger.js';
 import { getActiveCurrency, todayISO, formatDate, roundMoney } from './utils.js';
 
 function ensureXLSX() {
@@ -14,11 +16,11 @@ function ensureXLSX() {
   return window.XLSX;
 }
 
-function ensurePDF() {
+function ensurePDF(orientation = 'portrait') {
   if (!window.jspdf || !window.jspdf.jsPDF) {
     throw new Error('PDF export library failed to load. Please check your internet connection and reload.');
   }
-  const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+  const doc = new window.jspdf.jsPDF({ orientation, unit: 'pt', format: 'a4' });
   if (typeof doc.autoTable !== 'function') {
     throw new Error('PDF table plugin failed to load. Please reload the page.');
   }
@@ -79,373 +81,262 @@ function finalizePdfFooters(doc) {
 }
 
 /* ==========================================================================
-   1. Overall Money Tracker Export (Excel & PDF)
+   Overall Money Tracker and person ledger exports (Excel & PDF)
    ========================================================================== */
+
+// Keep signed balances numeric for sorting and calculations. The custom
+// format shows the direction in words, even when printed without color.
+function excelMoney(value, kind = 'amount') {
+  const { code } = getActiveCurrency();
+  const digits = code === 'JPY' ? '#,##0' : '#,##0.00';
+  const money = `"${code} "${digits}`;
+  const formats = {
+    amount: money,
+    borrowed: '[Color46]' + money,
+    lent: '[Blue]' + money,
+    balance: `[Color46]"You owe ${code} "${digits};[Blue]"Owed to you ${code} "${digits};"Balanced ${code} "${digits}`
+  };
+  return { t: 'n', v: roundMoney(value), z: formats[kind] };
+}
+
+function appendTable(XLSX, wb, name, rows, widths, headerRow = 0) {
+  const sheet = XLSX.utils.aoa_to_sheet(rows);
+  sheet['!cols'] = widths.map((wch) => ({ wch }));
+  if (headerRow !== null && rows.length > headerRow + 1) {
+    sheet['!autofilter'] = { ref: XLSX.utils.encode_range({
+      s: { r: headerRow, c: 0 }, e: { r: rows.length - 1, c: widths.length - 1 }
+    }) };
+  }
+  XLSX.utils.book_append_sheet(wb, sheet, name);
+}
+
+const summaryHeadings = ['Pending Borrowed', 'Pending Lent', 'Net Position'];
+const personHeadings = ['Total Borrowed', 'Repaid', 'Total Lent', 'Received', 'Net Balance', 'Status'];
+
+function excelPersonRow(s) {
+  return [
+    excelMoney(s.borrowed, 'borrowed'), excelMoney(s.repaid),
+    excelMoney(s.lent, 'lent'), excelMoney(s.received),
+    excelMoney(s.net, 'balance'), s.status
+  ];
+}
+
+function excelSummary(people) {
+  const { borrowed, lent, net } = summarizeBalances(people);
+  return [
+    summaryHeadings,
+    [excelMoney(borrowed, 'borrowed'), excelMoney(lent, 'lent'), excelMoney(net, 'balance')],
+    []
+  ];
+}
+
+function eventLabel(event) {
+  if (event.kind === 'offset') return event.loanType === 'borrowed' ? 'Offset (borrowed)' : 'Offset (lent)';
+  return { borrowed: 'Borrowed', lent: 'Lent', repaid: 'You repaid', received: 'Received back' }[event.kind];
+}
+
+function eventAmount(event) {
+  return excelMoney(event.amount, event.loanType);
+}
 
 export function exportMoneyTrackerOverallExcel(loans, repaymentsMap, userName = '') {
   const XLSX = ensureXLSX();
-  const people = groupLoansByPerson(loans);
-
-  // Sheet 1: Consolidated Person Summary
-  const personRows = people.map((p) => ({
-    'Person Name': p.personName,
-    'Phone': p.phoneNumber || '',
-    'Entries': p.allEntries.length,
-    'Borrowed (Original)': p.totalBorrowedOriginal,
-    'Repaid': p.totalBorrowedRepaid,
-    'Borrowed (Outstanding)': p.outstandingBorrowed,
-    'Lent (Original)': p.totalLentOriginal,
-    'Received Back': p.totalLentReceived,
-    'Lent (Outstanding)': p.outstandingLent,
-    'Net Balance': p.netAmount,
-    'Net Direction':
-      p.netSide === 'borrowed' ? 'You Owe' : p.netSide === 'lent' ? 'Owes You' : 'Settled',
-    'Status': p.status,
-    'Nearest Due Date': p.nearestDueDate || ''
-  }));
-
-  // Totals row
-  const totals = people.reduce(
-    (acc, p) => {
-      acc.entries += p.allEntries.length;
-      acc.bOrig = roundMoney(acc.bOrig + p.totalBorrowedOriginal);
-      acc.bPaid = roundMoney(acc.bPaid + p.totalBorrowedRepaid);
-      acc.bOut = roundMoney(acc.bOut + p.outstandingBorrowed);
-      acc.lOrig = roundMoney(acc.lOrig + p.totalLentOriginal);
-      acc.lPaid = roundMoney(acc.lPaid + p.totalLentReceived);
-      acc.lOut = roundMoney(acc.lOut + p.outstandingLent);
-      return acc;
-    },
-    { entries: 0, bOrig: 0, bPaid: 0, bOut: 0, lOrig: 0, lPaid: 0, lOut: 0 }
-  );
-  const netAll = roundMoney(totals.bOut - totals.lOut);
-  personRows.push({
-    'Person Name': 'TOTAL',
-    'Phone': '',
-    'Entries': totals.entries,
-    'Borrowed (Original)': totals.bOrig,
-    'Repaid': totals.bPaid,
-    'Borrowed (Outstanding)': totals.bOut,
-    'Lent (Original)': totals.lOrig,
-    'Received Back': totals.lPaid,
-    'Lent (Outstanding)': totals.lOut,
-    'Net Balance': Math.abs(netAll),
-    'Net Direction': netAll > 0 ? 'Net You Owe' : netAll < 0 ? 'Net Owes You' : 'Settled',
-    'Status': '',
-    'Nearest Due Date': ''
-  });
-
-  // Sheet 2: All Individual Borrowed & Lent Entries
-  const entryRows = loans.map((l) => {
-    const orig = roundMoney(l.originalAmount);
-    const out = roundMoney(l.outstandingAmount);
-    const paid = roundMoney(l.paidAmount !== undefined ? l.paidAmount : orig - out);
-    return {
-      'Date': l.date,
-      'Person Name': l.personName,
-      'Phone': l.phoneNumber || '',
-      'Type': l.type === 'borrowed' ? 'Borrowed' : 'Lent',
-      'Description': l.description || '',
-      'Original Amount': orig,
-      'Paid / Received': paid,
-      'Outstanding': out,
-      'Status': l.status,
-      'Due Date': l.dueDate || '',
-      'Notes': l.notes || ''
-    };
-  });
-
-  // Sheet 3: Repayment & Mutual Offset History
-  const repayRows = [];
-  for (const l of loans) {
-    const list = repaymentsMap.get(l.id) || [];
-    for (const r of list) {
-      repayRows.push({
-        'Payment Date': r.date,
-        'Person Name': l.personName,
-        'Loan Type': l.type === 'borrowed' ? 'Borrowed' : 'Lent',
-        'Entry Description': l.description || '',
-        'Payment Method': r.paymentMethod || 'Cash',
-        'Amount': roundMoney(r.amount),
-        'Notes': r.notes || ''
-      });
-    }
-  }
-  repayRows.sort((a, b) => (b['Payment Date'] || '').localeCompare(a['Payment Date'] || ''));
-
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(personRows), 'Person Summary');
-  XLSX.utils.book_append_sheet(
-    wb,
-    XLSX.utils.json_to_sheet(entryRows.length ? entryRows : [{ Info: 'No loan entries' }]),
-    'All Loan Entries'
-  );
-  XLSX.utils.book_append_sheet(
-    wb,
-    XLSX.utils.json_to_sheet(repayRows.length ? repayRows : [{ Info: 'No repayments recorded yet' }]),
-    'Repayments & Offsets'
-  );
+  wb.Props = { Author: userName || 'FinFlow User' };
+  const people = groupLoansByPerson(loans);
+  const events = buildLedgerTimeline(loans, repaymentsMap);
+  const summaries = personLedgerSummaries(people, events);
+
+  appendTable(XLSX, wb, 'Person Summary', [
+    ...excelSummary(people),
+    ['Person Name', 'Entries', ...personHeadings, 'Phone', 'Nearest Due Date'],
+    ...people.map((p, i) => [
+      p.personName, p.allEntries.length, ...excelPersonRow(summaries[i]), p.phoneNumber, p.nearestDueDate
+    ])
+  ], [26, 23, 36, 20, 22, 20, 36, 19, 20, 22], 3);
+
+  const entries = events.filter((ev) => ev.loan);
+  appendTable(XLSX, wb, 'All Loan Entries', [
+    ['Date', 'Person Name', 'Type', 'Description', 'Original Amount', 'Person Balance After', 'Overall Balance After',
+      'Paid / Received', 'Loan Outstanding', 'Status', 'Due Date', 'Phone', 'Notes'],
+    ...entries.map((ev) => [
+      ev.date, ev.personName, eventLabel(ev), ev.description, eventAmount(ev),
+      excelMoney(ev.personBalance, 'balance'), excelMoney(ev.overallBalance, 'balance'),
+      excelMoney(ev.amount - ev.outstandingAmount), excelMoney(ev.outstandingAmount), ev.status,
+      ev.dueDate, ev.loan.phoneNumber || '', ev.notes
+    ])
+  ], [15, 24, 16, 30, 21, 36, 36, 20, 22, 18, 15, 19, 38]);
+
+  const payments = events.filter((ev) => !ev.loan);
+  appendTable(XLSX, wb, 'Repayments & Offsets', payments.length ? [
+    ['Payment Date', 'Person Name', 'Event Type', 'Payment Method', 'Amount', 'Person Balance After',
+      'Overall Balance After', 'Entry Description', 'Notes'],
+    ...payments.map((ev) => [
+      ev.date, ev.personName, eventLabel(ev), ev.paymentMethod, eventAmount(ev),
+      excelMoney(ev.personBalance, 'balance'), excelMoney(ev.overallBalance, 'balance'), ev.entryDescription, ev.notes
+    ])
+  ] : [['No repayments recorded yet']], [18, 24, 22, 22, 21, 36, 36, 30, 38]);
 
   XLSX.writeFile(wb, `finflow-money-tracker-overall-${todayISO()}.xlsx`);
 }
 
-export function exportMoneyTrackerOverallPDF(loans, repaymentsMap, userName = '') {
-  const doc = ensurePDF();
-  const people = groupLoansByPerson(loans);
-
-  let y = addPdfHeader(
-    doc,
-    'FinFlow — Overall Borrowed & Lent Report',
-    `Account: ${userName || 'User'} · Generated on ${formatDate(todayISO())} · Currency: ${getActiveCurrency().code}`
-  );
-
-  const totals = people.reduce(
-    (acc, p) => {
-      acc.bOrig = roundMoney(acc.bOrig + p.totalBorrowedOriginal);
-      acc.bPaid = roundMoney(acc.bPaid + p.totalBorrowedRepaid);
-      acc.bOut = roundMoney(acc.bOut + p.outstandingBorrowed);
-      acc.lOrig = roundMoney(acc.lOrig + p.totalLentOriginal);
-      acc.lPaid = roundMoney(acc.lPaid + p.totalLentReceived);
-      acc.lOut = roundMoney(acc.lOut + p.outstandingLent);
-      return acc;
-    },
-    { bOrig: 0, bPaid: 0, bOut: 0, lOrig: 0, lPaid: 0, lOut: 0 }
-  );
-  const netAll = roundMoney(totals.bOut - totals.lOut);
-
-  doc.autoTable({
-    startY: y,
-    head: [['Total Borrowed', 'Repaid', 'Out. Borrowed', 'Total Lent', 'Received', 'Out. Lent', 'Net Position']],
-    body: [[
-      formatPdfMoney(totals.bOrig),
-      formatPdfMoney(totals.bPaid),
-      formatPdfMoney(totals.bOut),
-      formatPdfMoney(totals.lOrig),
-      formatPdfMoney(totals.lPaid),
-      formatPdfMoney(totals.lOut),
-      `${netAll > 0 ? 'You Owe ' : netAll < 0 ? 'Owes You ' : 'Settled '}${formatPdfMoney(Math.abs(netAll))}`
-    ]],
-    theme: 'grid',
-    headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontSize: 7.5 },
-    bodyStyles: { fontSize: 8, fontStyle: 'bold' },
-    margin: { left: 40, right: 40 }
-  });
-
-  // Table 1: Consolidated Person Summary
-  y = doc.lastAutoTable.finalY + 18;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.text('1. Person-by-Person Summary', 40, y);
-
-  doc.autoTable({
-    startY: y + 6,
-    head: [['Person', 'Entries', 'Borrowed (Open)', 'Lent (Open)', 'Net Balance', 'Direction', 'Status']],
-    body: people.map((p) => [
-      p.personName,
-      String(p.allEntries.length),
-      formatPdfMoney(p.outstandingBorrowed),
-      formatPdfMoney(p.outstandingLent),
-      formatPdfMoney(p.netAmount),
-      p.netSide === 'borrowed' ? 'You Owe' : p.netSide === 'lent' ? 'Owes You' : 'Settled',
-      p.status
-    ]),
-    headStyles: { fillColor: [79, 70, 229], fontSize: 8 },
-    bodyStyles: { fontSize: 8 },
-    margin: { left: 40, right: 40 }
-  });
-
-  // Table 2: All Individual Borrowed & Lent Entries
-  y = doc.lastAutoTable.finalY + 20;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.text('2. Detailed Borrowed & Lent Entries', 40, y);
-
-  doc.autoTable({
-    startY: y + 6,
-    head: [['Date', 'Person', 'Type', 'Description', 'Original', 'Paid/Rcvd', 'Outstanding', 'Status']],
-    body: loans.map((l) => {
-      const orig = roundMoney(l.originalAmount);
-      const out = roundMoney(l.outstandingAmount);
-      const paid = roundMoney(l.paidAmount !== undefined ? l.paidAmount : orig - out);
-      return [
-        formatDate(l.date),
-        l.personName,
-        l.type === 'borrowed' ? 'Borrowed' : 'Lent',
-        l.description || '—',
-        formatPdfMoney(orig),
-        formatPdfMoney(paid),
-        formatPdfMoney(out),
-        l.status
-      ];
-    }),
-    headStyles: { fillColor: [51, 65, 85], fontSize: 7.5 },
-    bodyStyles: { fontSize: 7.5 },
-    margin: { left: 40, right: 40 }
-  });
-
-  // Table 3: Repayment & Offset History (if any)
-  const repayBody = [];
-  for (const l of loans) {
-    const list = repaymentsMap.get(l.id) || [];
-    for (const r of list) {
-      repayBody.push([
-        formatDate(r.date),
-        l.personName,
-        l.type === 'borrowed' ? 'Borrowed' : 'Lent',
-        r.paymentMethod || 'Cash',
-        formatPdfMoney(r.amount),
-        r.notes || '—'
-      ]);
-    }
-  }
-  if (repayBody.length) {
-    y = doc.lastAutoTable.finalY + 20;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
-    doc.text('3. Repayment & Mutual Offset History', 40, y);
-
-    doc.autoTable({
-      startY: y + 6,
-      head: [['Date', 'Person', 'Loan Type', 'Method', 'Amount', 'Notes']],
-      body: repayBody,
-      headStyles: { fillColor: [16, 185, 129], fontSize: 8 },
-      bodyStyles: { fontSize: 8 },
-      margin: { left: 40, right: 40 }
-    });
-  }
-
-  finalizePdfFooters(doc);
-  doc.save(`finflow-money-tracker-overall-${todayISO()}.pdf`);
-}
-
-/* ==========================================================================
-   2. Separate Person Ledger Export (Excel & PDF)
-   ========================================================================== */
-
-export function exportPersonLedgerExcel(personGroup, timeline, userName = '') {
+export function exportPersonLedgerExcel(p, timeline, userName = '') {
   const XLSX = ensureXLSX();
-  const p = personGroup;
-
-  const summaryRows = [
-    { Field: 'Person Name', Value: p.personName },
-    { Field: 'Phone', Value: p.phoneNumber || '—' },
-    { Field: 'Status', Value: p.status },
-    { Field: 'Total Borrowed (Original)', Value: p.totalBorrowedOriginal },
-    { Field: 'Total Repaid', Value: p.totalBorrowedRepaid },
-    { Field: 'Borrowed (Open)', Value: p.outstandingBorrowed },
-    { Field: 'Total Lent (Original)', Value: p.totalLentOriginal },
-    { Field: 'Total Received Back', Value: p.totalLentReceived },
-    { Field: 'Lent (Open)', Value: p.outstandingLent },
-    { Field: 'Net Balance', Value: p.netAmount },
-    {
-      Field: 'Net Direction',
-      Value: p.netSide === 'borrowed' ? 'You Owe' : p.netSide === 'lent' ? 'Owes You' : 'Settled'
-    },
-    { Field: 'Exported By', Value: userName || 'FinFlow User' },
-    { Field: 'Export Date', Value: todayISO() }
-  ];
-
-  const historyRows = timeline.map((ev) => {
-    const kindLabel =
-      ev.kind === 'borrowed'
-        ? 'Borrowed'
-        : ev.kind === 'lent'
-        ? 'Lent'
-        : ev.kind === 'offset'
-        ? 'Mutual Offset'
-        : ev.kind === 'repaid'
-        ? 'Repayment Made'
-        : 'Payment Received';
-
-    return {
-      'Date': ev.date,
-      'Event Type': kindLabel,
-      'Description / Method': ev.description || ev.paymentMethod || '',
-      'Amount': roundMoney(ev.amount),
-      'Status': ev.status || 'Completed',
-      'Due Date': ev.dueDate || '',
-      'Notes': ev.notes || ''
-    };
-  });
-
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'Summary');
-  XLSX.utils.book_append_sheet(
-    wb,
-    XLSX.utils.json_to_sheet(historyRows.length ? historyRows : [{ Info: 'No history' }]),
-    'Chronological History'
-  );
+  const [summary] = personLedgerSummaries([p], timeline);
+  appendTable(XLSX, wb, 'Summary', [
+    personHeadings,
+    excelPersonRow(summary),
+    [],
+    ['Person Name', p.personName],
+    ['Phone', p.phoneNumber || '—'],
+    ['Exported By', userName || 'FinFlow User'],
+    ['Export Date', todayISO()]
+  ], [24, 30, 22, 20, 36, 19], null);
+
+  appendTable(XLSX, wb, 'Chronological History', [
+    ['Date', 'Event Type', 'Description / Method', 'Amount', 'Balance After', 'Status', 'Due Date', 'Notes'],
+    ...timeline.map((ev) => [
+      ev.date, eventLabel(ev), ev.description || ev.paymentMethod, eventAmount(ev),
+      excelMoney(ev.personBalance, 'balance'), ev.status || 'Recorded', ev.dueDate || '', ev.notes
+    ])
+  ], [15, 22, 30, 21, 36, 18, 15, 38]);
 
   XLSX.writeFile(wb, `finflow-ledger-${sanitizeFileSlug(p.personName)}-${todayISO()}.xlsx`);
 }
 
-export function exportPersonLedgerPDF(personGroup, timeline, userName = '') {
-  const doc = ensurePDF();
-  const p = personGroup;
+const borrowedColor = [194, 65, 12];
+const lentColor = [29, 78, 216];
 
-  const netLabel =
-    p.netSide === 'borrowed'
-      ? `Net You Owe: ${formatPdfMoney(p.netAmount)}`
-      : p.netSide === 'lent'
-      ? `Net Owes You: ${formatPdfMoney(p.netAmount)}`
-      : 'Net Settled (Rs. 0.00)';
+function pdfAmount(amount, color, label = '') {
+  return {
+    content: label + formatPdfMoney(amount),
+    styles: { textColor: color, fontStyle: 'bold', halign: 'right' }
+  };
+}
 
-  let y = addPdfHeader(
-    doc,
-    `FinFlow — Person Ledger: ${p.personName}`,
-    `${p.phoneNumber ? 'Phone: ' + p.phoneNumber + ' · ' : ''}${netLabel} · Generated ${formatDate(todayISO())}`
-  );
+function pdfBalance(balance) {
+  const color = balance > 0 ? borrowedColor : balance < 0 ? lentColor : [71, 85, 105];
+  return pdfAmount(Math.abs(balance), color, balanceLabel(balance) + ' ');
+}
 
+function pdfPersonRow(s) {
+  return [
+    formatPdfMoney(s.borrowed), formatPdfMoney(s.repaid),
+    formatPdfMoney(s.lent), formatPdfMoney(s.received),
+    pdfBalance(s.net), s.status
+  ];
+}
+
+function addBalanceSummary(doc, y, people) {
+  const { borrowed, lent, net } = summarizeBalances(people);
   doc.autoTable({
     startY: y,
-    head: [['Borrowed (Open)', 'Repaid', 'Lent (Open)', 'Received', 'Net Balance', 'Status']],
-    body: [[
-      formatPdfMoney(p.outstandingBorrowed),
-      formatPdfMoney(p.totalBorrowedRepaid),
-      formatPdfMoney(p.outstandingLent),
-      formatPdfMoney(p.totalLentReceived),
-      `${p.netSide === 'borrowed' ? 'You Owe ' : p.netSide === 'lent' ? 'Owes You ' : ''}${formatPdfMoney(p.netAmount)}`,
-      p.status
-    ]],
+    head: [summaryHeadings],
+    body: [[pdfAmount(borrowed, borrowedColor), pdfAmount(lent, lentColor), pdfBalance(net)]],
+    theme: 'grid',
+    styles: { cellWidth: 'auto', halign: 'right', cellPadding: 7 },
+    headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontSize: 9 },
+    bodyStyles: { fontSize: 11 }
+  });
+}
+
+function addSectionHeading(doc, title) {
+  let y = doc.lastAutoTable.finalY + 22;
+  if (y + 65 > doc.internal.pageSize.getHeight() - 40) {
+    doc.addPage();
+    y = 46;
+  }
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text(title, 40, y);
+  return y + 7;
+}
+
+function addHistory(doc, timeline, overall) {
+  const headings = ['Date', ...(overall ? ['Person'] : []), 'Type', 'Description / Method', 'Amount',
+    ...(overall ? ['Person Balance', 'Overall Balance', 'Paid / Rcvd', 'Loan Open'] : ['Balance After']),
+    'Status', 'Notes'];
+  const amounts = overall ? [4, 5, 6, 7, 8] : [3, 4];
+  doc.autoTable({
+    startY: addSectionHeading(doc, overall
+      ? 'Transaction history · Balances after each event, newest first'
+      : `Chronological History (${timeline.length} events)`),
+    head: [headings],
+    body: timeline.map((ev) => [
+      formatDate(ev.date),
+      ...(overall ? [ev.personName] : []),
+      eventLabel(ev),
+      ev.description || ev.paymentMethod || '—',
+      pdfAmount(ev.amount, ev.loanType === 'borrowed' ? borrowedColor : lentColor),
+      pdfBalance(ev.personBalance),
+      ...(overall ? [
+        pdfBalance(ev.overallBalance),
+        ev.loan ? formatPdfMoney(roundMoney(ev.amount - ev.outstandingAmount)) : '—',
+        ev.loan ? formatPdfMoney(ev.outstandingAmount) : '—'
+      ] : []),
+      ev.status || 'Recorded',
+      ev.notes || '—'
+    ]),
+    styles: { fontSize: 8, cellPadding: { top: 5, bottom: 5, left: 3, right: 3 }, valign: 'middle' },
+    headStyles: { fillColor: overall ? [51, 65, 85] : [79, 70, 229] },
+    columnStyles: overall ? {
+      0: { cellWidth: 58 }, 4: { cellWidth: 68 }, 5: { cellWidth: 113 }, 6: { cellWidth: 113 },
+      7: { cellWidth: 62 }, 8: { cellWidth: 68 }
+    } : { 4: { cellWidth: 122 } },
+    didParseCell: ({ column, cell }) => {
+      if (amounts.includes(column.index)) cell.styles.halign = 'right';
+    },
+    rowPageBreak: 'avoid'
+  });
+}
+
+export function exportMoneyTrackerOverallPDF(loans, repaymentsMap, userName = '') {
+  const doc = ensurePDF('landscape');
+  const people = groupLoansByPerson(loans);
+  const events = buildLedgerTimeline(loans, repaymentsMap);
+  const summaries = personLedgerSummaries(people, events);
+  const y = addPdfHeader(
+    doc,
+    'FinFlow — Overall Borrowed & Lent Report',
+    `Account: ${userName || 'User'} · Generated ${formatDate(todayISO())} · Currency: ${getActiveCurrency().code}`
+  );
+  addBalanceSummary(doc, y, people);
+  doc.autoTable({
+    startY: addSectionHeading(doc, 'Current balances by person'),
+    head: [['Person', 'Entries', ...personHeadings]],
+    body: people.map((p, i) => [p.personName, p.allEntries.length, ...pdfPersonRow(summaries[i])]),
+    styles: { fontSize: 9 },
+    headStyles: { fillColor: [79, 70, 229] },
+    didParseCell: ({ column, cell }) => {
+      if (column.index >= 2 && column.index <= 6) cell.styles.halign = 'right';
+    }
+  });
+  addHistory(doc, events, true);
+  finalizePdfFooters(doc);
+  doc.save(`finflow-money-tracker-overall-${todayISO()}.pdf`);
+}
+
+export function exportPersonLedgerPDF(p, timeline) {
+  const doc = ensurePDF();
+  const [summary] = personLedgerSummaries([p], timeline);
+  const direction = summary.net > 0 ? 'Net You Owe' : summary.net < 0 ? 'Net Owed to You' : 'Net Balance';
+  const y = addPdfHeader(
+    doc,
+    `FinFlow — Person Ledger: ${p.personName}`,
+    `${p.phoneNumber ? 'Phone: ' + p.phoneNumber + ' · ' : ''}${direction}: ${formatPdfMoney(Math.abs(summary.net))} · Generated ${formatDate(todayISO())}`
+  );
+  doc.autoTable({
+    startY: y,
+    head: [personHeadings],
+    body: [pdfPersonRow(summary)],
     theme: 'grid',
     headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontSize: 8 },
     bodyStyles: { fontSize: 8.5, fontStyle: 'bold' },
-    margin: { left: 40, right: 40 }
+    columnStyles: { 4: { cellWidth: 125 } }
   });
-
-  y = doc.lastAutoTable.finalY + 18;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.text(`Chronological History (${timeline.length} events)`, 40, y);
-
-  doc.autoTable({
-    startY: y + 6,
-    head: [['Date', 'Type', 'Description / Method', 'Amount', 'Status', 'Notes']],
-    body: timeline.map((ev) => {
-      const kindLabel =
-        ev.kind === 'borrowed'
-          ? 'Borrowed'
-          : ev.kind === 'lent'
-          ? 'Lent'
-          : ev.kind === 'offset'
-          ? 'Mutual Offset'
-          : ev.kind === 'repaid'
-          ? 'You Repaid'
-          : 'Received Back';
-      return [
-        formatDate(ev.date),
-        kindLabel,
-        ev.description || ev.paymentMethod || '—',
-        formatPdfMoney(ev.amount),
-        ev.status || 'Recorded',
-        ev.notes || '—'
-      ];
-    }),
-    headStyles: { fillColor: [79, 70, 229], fontSize: 8 },
-    bodyStyles: { fontSize: 8 },
-    margin: { left: 40, right: 40 }
-  });
-
+  addHistory(doc, timeline, false);
   finalizePdfFooters(doc);
   doc.save(`finflow-ledger-${sanitizeFileSlug(p.personName)}-${todayISO()}.pdf`);
 }

@@ -32,60 +32,30 @@
       <header id="app-header" class="top-header"></header>
 
       <main class="page-content">
-        <!-- Top 6 Summary Cards -->
-        <section class="stats-grid stats-grid-6" aria-label="Loans summary">
+        <section class="stats-grid ledger-stats" aria-label="Current balances after netting each person's loans">
           <div class="stat-card">
             <div class="stat-card-top">
-              <span class="stat-label">Total Borrowed</span>
+              <span class="stat-label">Pending Borrowed</span>
               <span class="stat-icon borrowed"><i data-lucide="arrow-down-to-line"></i></span>
             </div>
-            <div class="stat-value" id="mt-total-borrowed">—</div>
-            <div class="stat-sub">Original principal borrowed</div>
-          </div>
-
-          <div class="stat-card">
-            <div class="stat-card-top">
-              <span class="stat-label">Total Repaid</span>
-              <span class="stat-icon income"><i data-lucide="check-circle-2"></i></span>
-            </div>
-            <div class="stat-value text-income" id="mt-total-repaid">—</div>
-            <div class="stat-sub">Amount paid back so far</div>
-          </div>
-
-          <div class="stat-card">
-            <div class="stat-card-top">
-              <span class="stat-label">Outstanding Borrowed</span>
-              <span class="stat-icon borrowed"><i data-lucide="alert-circle"></i></span>
-            </div>
             <div class="stat-value text-borrowed" id="mt-out-borrowed">—</div>
-            <div class="stat-sub">Remaining to repay</div>
+            <div class="stat-sub">What you still owe across all people</div>
           </div>
-
           <div class="stat-card">
             <div class="stat-card-top">
-              <span class="stat-label">Total Lent</span>
+              <span class="stat-label">Pending Lent</span>
               <span class="stat-icon lent"><i data-lucide="arrow-up-from-line"></i></span>
             </div>
-            <div class="stat-value" id="mt-total-lent">—</div>
-            <div class="stat-sub">Original principal lent</div>
-          </div>
-
-          <div class="stat-card">
-            <div class="stat-card-top">
-              <span class="stat-label">Total Received Back</span>
-              <span class="stat-icon income"><i data-lucide="coins"></i></span>
-            </div>
-            <div class="stat-value text-income" id="mt-total-received">—</div>
-            <div class="stat-sub">Collected back so far</div>
-          </div>
-
-          <div class="stat-card">
-            <div class="stat-card-top">
-              <span class="stat-label">Outstanding Lent</span>
-              <span class="stat-icon lent"><i data-lucide="clock"></i></span>
-            </div>
             <div class="stat-value text-lent" id="mt-out-lent">—</div>
-            <div class="stat-sub">Remaining to receive</div>
+            <div class="stat-sub">What others still owe you</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-label">Net Position</span>
+              <span class="stat-icon primary"><i data-lucide="scale"></i></span>
+            </div>
+            <div class="stat-value" id="mt-net-amount">—</div>
+            <div class="stat-sub" id="mt-net-direction">—</div>
           </div>
         </section>
 
@@ -102,8 +72,6 @@
               <button type="button" class="tab-btn active" data-view-mode="grouped">Smart Person View</button>
               <button type="button" class="tab-btn" data-view-mode="individual">Individual Entries</button>
             </div>
-
-            <span id="mt-net-pill" class="badge badge-primary font-mono" style="padding:7px 12px;font-size:0.82rem;">Net: —</span>
           </div>
 
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -181,7 +149,7 @@
                 <span class="badge badge-income">C</span>
                 <span>Settled Accounts</span>
               </h2>
-              <p class="text-muted" style="font-size:0.82rem;">People whose borrowed and lent net balance is ₹0.00</p>
+              <p class="text-muted" style="font-size:0.82rem;">People with a zero net balance</p>
             </div>
             <span id="settled-count-badge" class="badge badge-neutral">0 records</span>
           </div>

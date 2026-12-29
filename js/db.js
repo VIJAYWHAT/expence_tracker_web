@@ -26,6 +26,8 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { db } from './firebase.js';
 import { roundMoney } from './utils.js';
+import { buildLedgerTimeline } from './ledger.js';
+export { groupLoansByPerson } from './ledger.js';
 
 /**
  * Built-in default common categories catalog.
@@ -513,101 +515,6 @@ export async function deleteRepayment(uid, loanId, repaymentId) {
    ========================================================================== */
 
 /**
- * Consolidates individual borrowed/lent loan records by person (case-insensitive).
- * Automatically nets Borrowed vs Lent (e.g. Borrowed 3,500 - Lent 1,500 = Net 2,000 You Owe).
- */
-export function groupLoansByPerson(loans) {
-  const groups = new Map();
-
-  for (const loan of loans) {
-    const rawName = String(loan.personName || 'Unknown').trim();
-    const key = rawName.toLowerCase();
-
-    if (!groups.has(key)) {
-      groups.set(key, {
-        personKey: key,
-        personName: rawName,
-        phoneNumber: loan.phoneNumber || '',
-        borrowedLoans: [],
-        lentLoans: [],
-        allEntries: [],
-        totalBorrowedOriginal: 0,
-        totalBorrowedRepaid: 0,
-        outstandingBorrowed: 0,
-        totalLentOriginal: 0,
-        totalLentReceived: 0,
-        outstandingLent: 0,
-        nearestDueDate: '',
-        latestDate: loan.date || ''
-      });
-    }
-
-    const g = groups.get(key);
-    if (!g.phoneNumber && loan.phoneNumber) g.phoneNumber = loan.phoneNumber;
-    if (loan.date && (!g.latestDate || loan.date > g.latestDate)) {
-      g.latestDate = loan.date;
-      g.personName = rawName;
-    }
-
-    const orig = roundMoney(loan.originalAmount || 0);
-    const out = roundMoney(loan.outstandingAmount || 0);
-    const paid = roundMoney(loan.paidAmount !== undefined ? loan.paidAmount : orig - out);
-
-    if (loan.type === 'borrowed') {
-      g.borrowedLoans.push(loan);
-      g.totalBorrowedOriginal = roundMoney(g.totalBorrowedOriginal + orig);
-      g.totalBorrowedRepaid = roundMoney(g.totalBorrowedRepaid + paid);
-      g.outstandingBorrowed = roundMoney(g.outstandingBorrowed + out);
-    } else if (loan.type === 'lent') {
-      g.lentLoans.push(loan);
-      g.totalLentOriginal = roundMoney(g.totalLentOriginal + orig);
-      g.totalLentReceived = roundMoney(g.totalLentReceived + paid);
-      g.outstandingLent = roundMoney(g.outstandingLent + out);
-    }
-
-    if (loan.dueDate && out > 0) {
-      if (!g.nearestDueDate || loan.dueDate < g.nearestDueDate) {
-        g.nearestDueDate = loan.dueDate;
-      }
-    }
-
-    g.allEntries.push(loan);
-  }
-
-  return Array.from(groups.values())
-    .map((g) => {
-      // Sort inherited entries newest first for preview
-      g.allEntries.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-
-      const netBalance = roundMoney(g.outstandingBorrowed - g.outstandingLent);
-      const netAmount = roundMoney(Math.abs(netBalance));
-      const netSide = netBalance > 0 ? 'borrowed' : netBalance < 0 ? 'lent' : 'settled';
-
-      let status = 'Pending';
-      if (netBalance === 0) {
-        status = 'Completed';
-      } else if (
-        g.totalBorrowedRepaid > 0 ||
-        g.totalLentReceived > 0 ||
-        (g.outstandingBorrowed > 0 && g.outstandingLent > 0)
-      ) {
-        status = 'Partially Paid';
-      }
-
-      return {
-        ...g,
-        netBalance,
-        netAmount,
-        netSide,
-        status,
-        canMutualOffset: g.outstandingBorrowed > 0 && g.outstandingLent > 0,
-        mutualOffsetAmount: roundMoney(Math.min(g.outstandingBorrowed, g.outstandingLent))
-      };
-    })
-    .sort((a, b) => (b.latestDate || '').localeCompare(a.latestDate || ''));
-}
-
-/**
  * Internal helper: allocates `amount` FIFO across already-read loan snapshots inside `tx`.
  */
 function applyFifoAllocationInTx(tx, uid, loanSnaps, amount, { date, notes, paymentMethod }) {
@@ -713,50 +620,8 @@ export async function offsetPersonMutualBalance(uid, borrowedIds, lentIds, { dat
  * chronological history of every Borrowed, Lent, Repayment, and Offset event.
  */
 export async function fetchPersonFullTimeline(uid, personLoans) {
-  const repayLists = await Promise.all(
-    personLoans.map(async (loan) => {
-      const items = await fetchRepayments(uid, loan.id);
-      return items.map((r) => ({ ...r, loanId: loan.id, loanType: loan.type }));
-    })
-  );
-
-  const events = [];
-
-  for (const loan of personLoans) {
-    events.push({
-      id: `loan_${loan.id}`,
-      kind: loan.type, // 'borrowed' | 'lent'
-      date: loan.date,
-      amount: roundMoney(loan.originalAmount),
-      outstandingAmount: roundMoney(loan.outstandingAmount),
-      status: loan.status,
-      description: loan.description || (loan.type === 'borrowed' ? 'Borrowed money' : 'Lent money'),
-      notes: loan.notes || '',
-      dueDate: loan.dueDate || '',
-      loan
-    });
-  }
-
-  for (const list of repayLists) {
-    for (const r of list) {
-      const isOffset = r.paymentMethod === 'Mutual Offset';
-      events.push({
-        id: `repay_${r.id}`,
-        kind: isOffset ? 'offset' : r.loanType === 'borrowed' ? 'repaid' : 'received',
-        date: r.date,
-        amount: roundMoney(r.amount),
-        paymentMethod: r.paymentMethod || 'Cash',
-        notes: r.notes || '',
-        loanId: r.loanId,
-        repaymentId: r.id,
-        loanType: r.loanType
-      });
-    }
-  }
-
-  // Sort newest date first; on same date show repayments/offsets above or below clearly
-  events.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  return events;
+  const repayments = await fetchAllLoanRepaymentsMap(uid, personLoans);
+  return buildLedgerTimeline(personLoans, repayments);
 }
 
 /**

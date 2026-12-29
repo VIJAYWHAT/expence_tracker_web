@@ -15,7 +15,7 @@ A complete, production-ready, responsive Personal Finance Manager built with **H
   - Username & phone uniqueness and login lookup use atomic Firestore transactions + `userLookups/{type}_{value}` documents protected by strict `firestore.rules` (`allow get: if true; allow list: if false;` — single-doc exact lookup only, collection listing/enumeration blocked).
   - Password reset email, session persistence (`Keep me signed in`), and route protection on all authenticated pages.
 - **Dynamic Dashboard**:
-  - 6 live summary cards: Total Available Balance, Total Income, Total Expenses, Total Money Borrowed, Total Money Lent, and Net Savings.
+  - 6 live summary cards: Total Available Balance, Total Income, Total Expenses, Pending Borrowed, Pending Lent, and Net Savings.
   - Monthly budget progress bar with configurable warning alerts.
   - Interactive Chart.js visualizations: Income vs. Expenses (6 months), Category Expense Breakdown, and Monthly Spending Trend.
   - Quick Action buttons (Add Income, Add Expense, Borrow Money, Lend Money).
@@ -24,7 +24,10 @@ A complete, production-ready, responsive Personal Finance Manager built with **H
   - Smart keyboard-navigable autocomplete for descriptions, recent amounts, last-used categories, and payment methods (`Cash`, `UPI`, `Bank Transfer`, `Card`, `Other`).
   - Global search (`Ctrl+K`), multi-filter toolbar, sorting, pagination, and CSV export.
 - **Borrowed & Lent Money Tracker + Repayments**:
-  - Separate **Money Borrowed** and **Money Lent** sections with 6 top summary cards.
+  - **Pending Borrowed**, **Pending Lent**, and **Net Position** use each person's remaining balance after repayments and receipts. Borrowed and lent amounts cancel only within the same person's ledger. This calculation leaves individual loans unchanged.
+  - In each person's export summary, lending against a larger debt counts as **Repaid**. Borrowing against a larger loan counts as **Received**. A saved mutual offset counts once. The history keeps the original transaction types.
+  - PDF and Excel exports show balances after each event, newest first. Orange means you owe money and blue means money is owed to you. In Excel the underlying balance is positive for debt and negative for money to collect. Loan outstanding amounts and statuses show the current state.
+  - Run `npm test` to check the ledger calculations locally without Firebase.
   - Atomic partial & full repayments using Firestore Transactions (`runTransaction`) with automatic status updates (`Pending` → `Partially Paid` → `Completed`) and full repayment history subcollection.
   - Due-date tracking with header reminder bell for overdue or upcoming (≤7 days) loans.
 - **Categories & Settings**:
@@ -67,6 +70,8 @@ personal-finance-manager/
 │   ├── dashboard.js
 │   ├── transactions.js
 │   ├── add-transaction.js
+│   ├── ledger.js
+│   ├── export.js
 │   ├── loans.js
 │   ├── repayments.js
 │   ├── categories.js

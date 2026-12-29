@@ -2,6 +2,7 @@
  * Dashboard Logic & Real-Time Financial Calculations
  */
 
+import { summarizeBalances } from './ledger.js';
 import { requireAuth } from '../js/auth.js';
 import { initAppLayout, hidePageLoader } from '../js/layout.js';
 import {
@@ -103,31 +104,11 @@ function renderDashboard() {
     }
   }
 
-  let totalBorrowedOrig = 0;
-  let totalBorrowedRepaid = 0;
-  let outstandingBorrowed = 0;
-
-  let totalLentOrig = 0;
-  let totalLentReceived = 0;
-  let outstandingLent = 0;
-
-  for (const loan of allLoans) {
-    const orig = Number(loan.originalAmount) || 0;
-    const out = Number(loan.outstandingAmount) || 0;
-    const paid = Number(loan.paidAmount !== undefined ? loan.paidAmount : orig - out);
-    if (loan.type === 'borrowed') {
-      totalBorrowedOrig += orig;
-      totalBorrowedRepaid += paid;
-      outstandingBorrowed += out;
-    } else if (loan.type === 'lent') {
-      totalLentOrig += orig;
-      totalLentReceived += paid;
-      outstandingLent += out;
-    }
-  }
+  const people = groupLoansByPerson(allLoans);
+  const { borrowed, lent, net } = summarizeBalances(people);
 
   const netSavings = roundMoney(totalIncome - totalExpenses);
-  const availableBalance = roundMoney(netSavings + outstandingBorrowed - outstandingLent);
+  const availableBalance = roundMoney(netSavings + net);
   const savingsRate = totalIncome > 0 ? Math.round((netSavings / totalIncome) * 100) : 0;
 
   // Populate 6 summary cards
@@ -138,11 +119,8 @@ function renderDashboard() {
   document.getElementById('stat-expenses').textContent = formatCurrency(totalExpenses);
   document.getElementById('stat-expenses-sub').textContent = `This month: ${formatCurrency(monthExpenses)}`;
 
-  document.getElementById('stat-borrowed').textContent = formatCurrency(outstandingBorrowed);
-  document.getElementById('stat-borrowed-sub').textContent = `Total: ${formatCurrency(totalBorrowedOrig)} · Repaid: ${formatCurrency(totalBorrowedRepaid)}`;
-
-  document.getElementById('stat-lent').textContent = formatCurrency(outstandingLent);
-  document.getElementById('stat-lent-sub').textContent = `Total: ${formatCurrency(totalLentOrig)} · Received: ${formatCurrency(totalLentReceived)}`;
+  document.getElementById('stat-borrowed').textContent = formatCurrency(borrowed);
+  document.getElementById('stat-lent').textContent = formatCurrency(lent);
 
   const savingsEl = document.getElementById('stat-savings');
   savingsEl.textContent = formatCurrency(netSavings);
@@ -160,7 +138,7 @@ function renderDashboard() {
 
   // Recent Transactions & Loans
   renderRecentTransactions();
-  renderOutstandingLoans();
+  renderOutstandingLoans(people);
 
   // Charts
   renderCharts();
@@ -244,11 +222,10 @@ function renderRecentTransactions() {
     .join('')}</div>`;
 }
 
-function renderOutstandingLoans() {
+function renderOutstandingLoans(people) {
   const borrowedEl = document.getElementById('outstanding-borrowed-body');
   const lentEl = document.getElementById('outstanding-lent-body');
 
-  const people = groupLoansByPerson(allLoans);
   const borrowed = people.filter((p) => p.netSide === 'borrowed').slice(0, 5);
   const lent = people.filter((p) => p.netSide === 'lent').slice(0, 5);
 

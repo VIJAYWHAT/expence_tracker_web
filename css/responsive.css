@@ -2,6 +2,10 @@
    FinFlow — Responsive Breakpoints (Tablet & Mobile)
    ========================================================================== */
 
+@media (min-width: 641px) and (max-width: 1120px) {
+  .ledger-stats .stat-card:last-child { grid-column: 1 / -1; }
+}
+
 @media (max-width: 1120px) {
   .stats-grid,
   .stats-grid-6 {
@@ -53,6 +57,9 @@
 }
 
 @media (max-width: 640px) {
+  .timeline-item { flex-direction: column; overflow-wrap: anywhere; }
+  .timeline-item-right { align-self: stretch; align-items: flex-start; text-align: left; }
+
   .stats-grid,
   .stats-grid-6 {
     grid-template-columns: 1fr;

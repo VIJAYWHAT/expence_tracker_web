@@ -24,6 +24,7 @@ import {
   exportSingleLoanExcel,
   exportSingleLoanPDF
 } from './export.js';
+import { balanceLabel } from './ledger.js';
 import { validateAmount, validateDate } from './validation.js';
 import {
   formatCurrency,
@@ -77,21 +78,23 @@ export function initRepaymentModal(uid, callbacks = {}) {
   const handleModalExport = async (format) => {
     try {
       if (mode === 'person' && activePerson) {
-        const timeline = await fetchPersonFullTimeline(activeUid, activePerson.allEntries);
+        const person = activePerson;
+        const timeline = await fetchPersonFullTimeline(activeUid, person.allEntries);
         if (format === 'excel') {
-          exportPersonLedgerExcel(activePerson, timeline);
-          showToast(`${activePerson.personName}'s Excel ledger downloaded!`, 'success');
+          exportPersonLedgerExcel(person, timeline);
+          showToast(`${person.personName}'s Excel ledger downloaded!`, 'success');
         } else {
-          exportPersonLedgerPDF(activePerson, timeline);
-          showToast(`${activePerson.personName}'s PDF ledger downloaded!`, 'success');
+          exportPersonLedgerPDF(person, timeline);
+          showToast(`${person.personName}'s PDF ledger downloaded!`, 'success');
         }
       } else if (activeLoan) {
-        const repayments = await fetchRepayments(activeUid, activeLoan.id);
+        const loan = activeLoan;
+        const repayments = await fetchRepayments(activeUid, loan.id);
         if (format === 'excel') {
-          exportSingleLoanExcel(activeLoan, repayments);
+          exportSingleLoanExcel(loan, repayments);
           showToast('Entry Excel downloaded!', 'success');
         } else {
-          exportSingleLoanPDF(activeLoan, repayments);
+          exportSingleLoanPDF(loan, repayments);
           showToast('Entry PDF downloaded!', 'success');
         }
       }
@@ -114,6 +117,8 @@ export function initRepaymentModal(uid, callbacks = {}) {
 
   document.getElementById('repay-net-btn').addEventListener('click', () => {
     if (!activePerson) return;
+    sideSelect.value = activePerson.netSide;
+    updateFormHeadingAndMax();
     document.getElementById('repay-amount').value = roundMoney(activePerson.netAmount);
   });
 
@@ -197,6 +202,10 @@ export function initRepaymentModal(uid, callbacks = {}) {
         });
 
         form.reset();
+        if (activePerson?.canMutualOffset) {
+          sideSelect.value = activePerson.netSide === 'lent' ? 'lent' : 'borrowed';
+          updateFormHeadingAndMax();
+        }
         document.getElementById('repay-date').value = todayISO();
         showToast('Payment recorded across open records!', 'success');
       } else if (activeLoan) {
@@ -378,8 +387,10 @@ async function renderPersonModalState() {
 
   try {
     const timeline = await fetchPersonFullTimeline(activeUid, p.allEntries);
+    if (activePerson !== p) return;
     renderPersonTimeline(timeline);
   } catch (err) {
+    if (activePerson !== p) return;
     listEl.innerHTML = `<div class="alert alert-error">${escapeHTML(err.message || 'Could not load history.')}</div>`;
   }
 
@@ -395,6 +406,10 @@ function renderPersonTimeline(timeline) {
 
   listEl.innerHTML = `<div class="timeline-list">${timeline
     .map((ev) => {
+      const balanceClass = ev.personBalance > 0 ? 'text-borrowed' : ev.personBalance < 0 ? 'text-lent' : 'text-muted';
+      const balance = `<div class="${balanceClass}" style="font-size:0.76rem;">
+        ${balanceLabel(ev.personBalance)} · ${escapeHTML(formatCurrency(Math.abs(ev.personBalance)))}
+      </div>`;
       if (ev.kind === 'borrowed' || ev.kind === 'lent') {
         const isBorrowed = ev.kind === 'borrowed';
         const statusBadge =
@@ -425,6 +440,7 @@ function renderPersonTimeline(timeline) {
               <div class="font-mono fw-700 ${isBorrowed ? 'text-borrowed' : 'text-lent'}" style="font-size:0.9rem;">
                 ${isBorrowed ? '+' : '−'}${escapeHTML(formatCurrency(ev.amount))}
               </div>
+              ${balance}
               <div style="display:flex;gap:4px;">
                 <button type="button" class="icon-btn" data-tl-edit="${escapeHTML(ev.loan.id)}" title="Edit entry" style="width:26px;height:26px;">
                   <i data-lucide="pencil" style="width:13px;height:13px;"></i>
@@ -464,6 +480,7 @@ function renderPersonTimeline(timeline) {
             <div class="font-mono fw-600 text-income" style="font-size:0.88rem;">
               ${escapeHTML(formatCurrency(ev.amount))}
             </div>
+            ${balance}
             <button type="button" class="icon-btn" data-tl-del-repay="${escapeHTML(ev.repaymentId)}" data-tl-loan-id="${escapeHTML(ev.loanId)}" title="Undo payment" style="width:26px;height:26px;color:var(--expense);">
               <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
             </button>
